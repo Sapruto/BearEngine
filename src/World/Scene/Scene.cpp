@@ -16,10 +16,10 @@ Scene::Scene(const std::string& name)
     eventBus.SetOwner(this);
 }
 
-GameObject* Scene::AddGameObject(std::unique_ptr<GameObject> gameObject) {
+Object* Scene::AddObject(std::unique_ptr<Object> gameObject) {
     if (!gameObject) return nullptr;
 
-    GameObject* rawPtr = gameObject.get();
+    Object* rawPtr = gameObject.get();
     gameObject->SetScene(this);
     if (hierarchySystem) {
         gameObject->SetHierarchySystem(hierarchySystem.get());
@@ -40,14 +40,14 @@ GameObject* Scene::AddGameObject(std::unique_ptr<GameObject> gameObject) {
     return rawPtr;
 }
 
-void Scene::AddGameObjects(std::vector<std::unique_ptr<GameObject>> objects) {
+void Scene::AddObjects(std::vector<std::unique_ptr<Object>> objects) {
     for (auto& obj : objects) {
-        AddGameObject(std::move(obj));
+        AddObject(std::move(obj));
     }
 }
 
-GameObject* Scene::CreateGameObject() {
-    auto go = std::make_unique<GameObject>();
+Object* Scene::CreateObject() {
+    auto go = std::make_unique<Object>();
 
     go->SetScene(this);
     if (hierarchySystem) {
@@ -58,14 +58,14 @@ GameObject* Scene::CreateGameObject() {
         go->Initialize();
     }
 
-    return AddGameObject(std::move(go));
+    return AddObject(std::move(go));
 }
 
-void Scene::RemoveGameObject(GameObject* gameObject) {
+void Scene::RemoveObject(Object* gameObject) {
     if (!gameObject) return;
 
     auto it = std::find_if(gameObjects.begin(), gameObjects.end(),
-        [gameObject](const std::unique_ptr<GameObject>& go) {
+        [gameObject](const std::unique_ptr<Object>& go) {
             return go.get() == gameObject;
         });
 
@@ -79,25 +79,25 @@ void Scene::RemoveGameObject(GameObject* gameObject) {
     }
 }
 
-void Scene::QueueRemoveGameObject(GameObject* gameObject) {
+void Scene::QueueRemoveObject(Object* gameObject) {
     if (!gameObject) return;
 
     if (isUpdating) {
         objectsToRemove.push_back(gameObject);
     } else {
-        RemoveGameObject(gameObject);
+        RemoveObject(gameObject);
     }
 }
 
 void Scene::ProcessRemovalQueue() {
     for (auto* obj : objectsToRemove) {
-        RemoveGameObject(obj);
+        RemoveObject(obj);
     }
     objectsToRemove.clear();
 }
 
-const std::vector<GameObject*> Scene::GetGameObjects() const {
-    std::vector<GameObject*> result;
+const std::vector<Object*> Scene::GetObjects() const {
+    std::vector<Object*> result;
     result.reserve(gameObjects.size());
     for (const auto& obj : gameObjects) {
         if (obj && !obj->IsDestroyed()) {
@@ -168,7 +168,7 @@ void Scene::UpdateScene() {
 
     gameObjects.erase(
         std::remove_if(gameObjects.begin(), gameObjects.end(),
-            [](const std::unique_ptr<GameObject>& go) {
+            [](const std::unique_ptr<Object>& go) {
                 return !go || go->IsDestroyed();
             }),
         gameObjects.end());

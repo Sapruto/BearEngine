@@ -1,6 +1,6 @@
 #include "Math/Transform/Transform2D.h"
 
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 #include "World/Hierarchy/HierarchySystem.h"
 #include <cmath>
 
@@ -32,7 +32,7 @@ void Transform2D::updateWorld() {
 
     HierarchySystem* system = const_cast<HierarchySystem*>(gameObject->GetHierarchySystem());
     if (system) {
-        std::vector<GameObject*> parents = system->GetParents(gameObject);
+        std::vector<Object*> parents = system->GetParents(gameObject);
         if (!parents.empty()) {
             Transform2D* parentTransform = parents[0]->GetComponentOfType<Transform2D>();
             if (parentTransform) {

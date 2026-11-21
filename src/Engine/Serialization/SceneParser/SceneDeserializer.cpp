@@ -7,7 +7,7 @@
 #include "Engine/Serialization/Chunks/IChankParser.h"
 
 #include "World/Scene/Scene.h"
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 
 #include "Logger/Logger.h"
 

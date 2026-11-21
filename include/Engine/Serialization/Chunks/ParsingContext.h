@@ -11,7 +11,7 @@
 
 class Scene;
 class HierarchySystem;
-class GameObject;
+class Object;
 class Component;
 
 namespace Serialization::Chunks {
@@ -30,7 +30,7 @@ namespace Serialization::Chunks {
 
     public:
         Scene* scene = nullptr;
-        std::unique_ptr<GameObject> currentObject;
+        std::unique_ptr<Object> currentObject;
         Component* currentComponent = nullptr;
         std::string currentCompName;
 
@@ -57,7 +57,7 @@ namespace Serialization::Chunks {
     public:
         std::string out;
         Scene* scene = nullptr;
-        GameObject* currentObject = nullptr;
+        Object* currentObject = nullptr;
         Component* currentComponent = nullptr;
         HierarchySystem* hierarchy = nullptr;
 

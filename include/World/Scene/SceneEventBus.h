@@ -7,7 +7,7 @@
 #include <cstdint>
 
 class Scene;
-class GameObject;
+class Object;
 
 class SceneEventBus {
 private:
@@ -54,8 +54,8 @@ public:
     void OnSceneStart();
     void OnSceneUpdate();
     void OnSceneDestroy();
-    void OnAddObject(GameObject* gameObject);
-    void OnRemoveObject(GameObject* gameObject);
+    void OnAddObject(Object* gameObject);
+    void OnRemoveObject(Object* gameObject);
 
     SceneEvent* AddSceneEvent(std::unique_ptr<SceneEvent> event);
     void RemoveSceneEvent(SceneEvent* event);

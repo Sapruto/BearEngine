@@ -11,7 +11,7 @@ class Component;
 class HierarchySystem;
 class Scene;
 
-class GameObject {
+class Object {
 private:
     std::vector<std::unique_ptr<Component>> components;
     std::unordered_map<Component*, size_t> componentIndexMap;
@@ -30,7 +30,7 @@ private:
 
     template<typename T>
     T* AddComponentInternal(std::unique_ptr<T>&& component) {
-        component->SetGameObject(this);
+        component->SetObject(this);
         T* ptr = component.get();
         
         size_t index = components.size();
@@ -46,8 +46,8 @@ private:
     }
     
 public:
-    GameObject(const std::string& name = "GameObject", Scene* scene = nullptr);
-    virtual ~GameObject();
+    Object(const std::string& name = "Object", Scene* scene = nullptr);
+    virtual ~Object();
 
     void Initialize();
     void Initialize(Scene* scene);

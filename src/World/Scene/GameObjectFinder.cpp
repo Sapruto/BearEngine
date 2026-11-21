@@ -1,11 +1,11 @@
-#include "World/Scene/GameObjectFinder.h"
+#include "World/Scene/ObjectFinder.h"
 
-void GameObjectFinder::Invalidate() {
+void ObjectFinder::Invalidate() {
     for (auto& cache : queryCache) {
         cache.valid = false;
     }
 }
 
-void GameObjectFinder::Clear() {
+void ObjectFinder::Clear() {
     queryCache.clear();
 }

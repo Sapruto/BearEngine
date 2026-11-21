@@ -1,7 +1,7 @@
 #pragma once
 
 #include <World/Components/uuid.h>
-#include "../GameObject.h"
+#include "../Objects/Object.h"
 #include "../Scene/Scene.h"
 
 #include "Engine/Serialization/SerializeField.h"
@@ -13,7 +13,7 @@ private:
     FIELD(std::string, uuid);
 
 protected:
-    GameObject* gameObject;
+    Object* gameObject;
 
 public:
     Component() : gameObject(nullptr) {}
@@ -43,11 +43,11 @@ public:
     }
 
     
-    void SetGameObject(GameObject* obj) { 
+    void SetObject(Object* obj) { 
         gameObject = obj; 
     }
     
-    void ClearGameObject(){
+    void ClearObject(){
         gameObject = nullptr;
     }
 
@@ -64,7 +64,7 @@ public:
         uuid.GetValue() = str;
     }
 
-    GameObject* GetGameObject() const { 
+    Object* GetObject() const { 
         return gameObject; 
     }
     const std::string& GetUUID() const { return uuid.GetValue(); }

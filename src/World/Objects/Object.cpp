@@ -1,4 +1,4 @@
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 
 #include "World/Components/Component.h"
 #include "World/Scene/Scene.h"
@@ -7,40 +7,40 @@
 #include <algorithm>
 #include <typeindex>
 
-GameObject::GameObject(const std::string& name, Scene* scene) 
+Object::Object(const std::string& name, Scene* scene) 
 : name(name), scene(scene) {}
 
-GameObject::~GameObject(){
+Object::~Object(){
     if (!destroyed) {
         Destroy();
     }  
 }
 
-void GameObject::Initialize() {
+void Object::Initialize() {
     if (initialized) return;
 
     for(auto& comp : components) {
         if (comp) {
             comp->Initialize();
-            comp->SetGameObject(this);
+            comp->SetObject(this);
         }
     }
     initialized = true;
 }
-void GameObject::Initialize(Scene* scene) {
+void Object::Initialize(Scene* scene) {
     if (initialized) return;
 
     SetScene(scene);
     for(auto& comp : components) {
         if (comp) {
             comp->Initialize();
-            comp->SetGameObject(this);
+            comp->SetObject(this);
         }
     }
     initialized = true;
 }
 
-void GameObject::RemoveComponent(Component* component) {
+void Object::RemoveComponent(Component* component) {
     if (!component || destroyed || components.empty()) return;
     
     auto it = componentIndexMap.find(component);
@@ -50,7 +50,7 @@ void GameObject::RemoveComponent(Component* component) {
     size_t lastIndex = components.size() - 1;
     
     component->Destroy();
-    component->ClearGameObject();
+    component->ClearObject();
     
     componentIndexMap.erase(it);
     
@@ -76,7 +76,7 @@ void GameObject::RemoveComponent(Component* component) {
     components.pop_back();
 }
 
-void GameObject::Awake() {
+void Object::Awake() {
     if (awaked) return;
 
     for (auto& comp : components) {
@@ -87,7 +87,7 @@ void GameObject::Awake() {
     awaked = true;
 }
 
-void GameObject::Start() {
+void Object::Start() {
     if (started) return;
 
     for (auto& comp : components) {
@@ -98,7 +98,7 @@ void GameObject::Start() {
     started = true;
 }
 
-void GameObject::Update() {
+void Object::Update() {
     for (auto& comp : components) {
         if (comp) {
             comp->Update();
@@ -106,13 +106,13 @@ void GameObject::Update() {
     }
 }
 
-void GameObject::Destroy() {
+void Object::Destroy() {
     if (destroyed) return;
     
     for (auto& comp : components) {
         if (comp) {
             comp->Destroy();
-            comp->ClearGameObject();
+            comp->ClearObject();
         }
     }
     
@@ -121,7 +121,7 @@ void GameObject::Destroy() {
 }
 
 
-std::vector<Component*> GameObject::GetComponents() {
+std::vector<Component*> Object::GetComponents() {
     std::vector<Component*> result;
     result.reserve(components.size());
     

@@ -50,7 +50,7 @@ namespace Serialization::Chunks {
         void OnFinalize(ParserState& state) override {
             if (!state.scene) return;
             
-            for (auto* gameObject : state.scene->GetGameObjects()) {
+            for (auto* gameObject : state.scene->GetObjects()) {
                 if (!gameObject) continue;
                 
                 auto components = gameObject->GetComponents();

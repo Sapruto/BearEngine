@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-HierarchyNode* HierarchySystem::FindNode(GameObject* obj) {
+HierarchyNode* HierarchySystem::FindNode(Object* obj) {
     auto idIt = objectToId.find(obj);
     if (idIt == objectToId.end()) return nullptr;
     
@@ -10,8 +10,8 @@ HierarchyNode* HierarchySystem::FindNode(GameObject* obj) {
     return nodeIt != nodes.end() ? &nodeIt->second : nullptr;
 }
 
-std::vector<GameObject*> HierarchySystem::GetObjectsByIds(std::vector<uint32_t> ids) {
-    std::vector<GameObject*> objects;
+std::vector<Object*> HierarchySystem::GetObjectsByIds(std::vector<uint32_t> ids) {
+    std::vector<Object*> objects;
     objects.reserve(ids.size());
     for (auto& id : ids) {
         objects.push_back(nodes[id].object);
@@ -20,32 +20,32 @@ std::vector<GameObject*> HierarchySystem::GetObjectsByIds(std::vector<uint32_t> 
 }
 
 
-void HierarchySystem::AddGameObject(GameObject* newGameObject) {
-    if (FindNode(newGameObject) || !newGameObject) return;
+void HierarchySystem::AddObject(Object* newObject) {
+    if (FindNode(newObject) || !newObject) return;
     
     uint32_t id = nextId.fetch_add(1);
-    HierarchyNode node(newGameObject);
+    HierarchyNode node(newObject);
     nodes.emplace(id, node);
-    objectToId[newGameObject] = id;
+    objectToId[newObject] = id;
 }
-void HierarchySystem::AddCommunication(GameObject* object, std::vector<GameObject*> others, bool isChildren) {
+void HierarchySystem::AddCommunication(Object* object, std::vector<Object*> others, bool isChildren) {
     if (!object) return;
     
     HierarchyNode* node = FindNode(object);
     if (!node) {
-        AddGameObject(object);
+        AddObject(object);
         node = FindNode(object); 
         if (!node) return; 
     }
     
     uint32_t objectId = objectToId[object];
     
-    for (GameObject* other : others) {
+    for (Object* other : others) {
         if (!other || other == object) continue;
         
         HierarchyNode* otherNode = FindNode(other);
         if (!otherNode) {
-            AddGameObject(other);
+            AddObject(other);
             otherNode = FindNode(other);
             if (!otherNode) continue;
         }
@@ -63,7 +63,7 @@ void HierarchySystem::AddCommunication(GameObject* object, std::vector<GameObjec
     }
 }
 
-void HierarchySystem::RemoveCommunication(GameObject* object, GameObject* other, bool isChildren) {
+void HierarchySystem::RemoveCommunication(Object* object, Object* other, bool isChildren) {
     HierarchyNode* node = FindNode(object);
     HierarchyNode* otherNode = FindNode(other);
     if (!node || !otherNode) return;
@@ -93,13 +93,13 @@ void HierarchySystem::AddUniqueId(std::vector<uint32_t>& vec, uint32_t id) {
     }
 }
 
-void HierarchySystem::AddUniqueObject(std::vector<GameObject*>& vec, GameObject* obj) {
+void HierarchySystem::AddUniqueObject(std::vector<Object*>& vec, Object* obj) {
     if (std::find(vec.begin(), vec.end(), obj) == vec.end()) {
         vec.push_back(obj);
     }
 }
 
-void HierarchySystem::RemoveGameObjectRecursive(GameObject* gameObjectToDelete, DeleteStrategy strategy) {
+void HierarchySystem::RemoveObjectRecursive(Object* gameObjectToDelete, DeleteStrategy strategy) {
     HierarchyNode* node = FindNode(gameObjectToDelete);
     if (!node) return;
     
@@ -109,7 +109,7 @@ void HierarchySystem::RemoveGameObjectRecursive(GameObject* gameObjectToDelete, 
         for (uint32_t childId : node->childrenIds) {
             auto childIt = nodes.find(childId);
             if (childIt != nodes.end()) {
-                RemoveGameObjectRecursive(childIt->second.object, strategy);
+                RemoveObjectRecursive(childIt->second.object, strategy);
             }
         }
     } 
@@ -149,7 +149,7 @@ void HierarchySystem::RemoveGameObjectRecursive(GameObject* gameObjectToDelete, 
     objectToId.erase(gameObjectToDelete);
 }
 
-void HierarchySystem::RemoveGameObject(GameObject* gameObjectToDelete, DeleteStrategy strategy) {
+void HierarchySystem::RemoveObject(Object* gameObjectToDelete, DeleteStrategy strategy) {
     HierarchyNode* node = FindNode(gameObjectToDelete);
     if (!node) return;
     
@@ -159,7 +159,7 @@ void HierarchySystem::RemoveGameObject(GameObject* gameObjectToDelete, DeleteStr
         for (uint32_t childId : node->childrenIds) {
             auto childIt = nodes.find(childId);
             if (childIt != nodes.end()) {
-                RemoveGameObjectRecursive(childIt->second.object, strategy);
+                RemoveObjectRecursive(childIt->second.object, strategy);
             }
         }
     } 
@@ -199,72 +199,70 @@ void HierarchySystem::RemoveGameObject(GameObject* gameObjectToDelete, DeleteStr
     objectToId.erase(gameObjectToDelete);
 }
 
-GameObject* HierarchySystem::GetParent(GameObject* gameObject, unsigned int index) {
+Object* HierarchySystem::GetParent(Object* gameObject, unsigned int index) {
     HierarchyNode* node = FindNode(gameObject);
     if (!node) {
-        AddGameObject(gameObject); 
+        AddObject(gameObject); 
         return nullptr;
     }
 
-    if (index < 0) return nullptr;
     if (node->parentsIds.empty()) return nullptr;
     if (index < node->parentsIds.size()) {
         return nodes[node->parentsIds[index]].object;
     }
     return nullptr;
 }
-std::vector<GameObject*> HierarchySystem::GetParents(GameObject* gameObject) {
+std::vector<Object*> HierarchySystem::GetParents(Object* gameObject) {
     HierarchyNode* node = FindNode(gameObject);
     if (!node) {
-        AddGameObject(gameObject); 
+        AddObject(gameObject); 
         return {};
     }
 
     return GetObjectsByIds(node->parentsIds);
 }
 
-GameObject* HierarchySystem::GetChild(GameObject* gameObject, unsigned int index) {
+Object* HierarchySystem::GetChild(Object* gameObject, unsigned int index) {
     HierarchyNode* node = FindNode(gameObject);
     if (!node) {
-        AddGameObject(gameObject); 
+        AddObject(gameObject); 
         return nullptr;
     }
 
-    if (index < 0) return nullptr;
     if (node->childrenIds.empty()) return nullptr;
     if (index < node->childrenIds.size()) {
         return nodes[node->childrenIds[index]].object;
     }
     return nullptr;
 }
-std::vector<GameObject*> HierarchySystem::GetChilds(GameObject* gameObject) {
+std::vector<Object*> HierarchySystem::GetChilds(Object* gameObject) {
     HierarchyNode* node = FindNode(gameObject);
     if (!node) {
-        AddGameObject(gameObject); 
+        AddObject(gameObject); 
         return {};
     }
 
     return GetObjectsByIds(node->childrenIds);
 }
 
-std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetParentTree(GameObject* gameObject, unsigned int layers) {
+std::unordered_map<int, std::vector<Object*>> HierarchySystem::GetParentTree(Object* gameObject, unsigned int layers) {
     HierarchyNode* node = FindNode(gameObject);
     if (!node) {
-        AddGameObject(gameObject); 
-        return std::unordered_map<int, std::vector<GameObject*>>();
+        AddObject(gameObject); 
+        return std::unordered_map<int, std::vector<Object*>>();
     }
 
-    std::unordered_map<int, std::vector<GameObject*>> tree;
+    std::unordered_map<int, std::vector<Object*>> tree;
 
-    std::vector<GameObject*> oldestParents = GetParents(gameObject);
+    std::vector<Object*> oldestParents = GetParents(gameObject);
     tree.emplace(0, oldestParents);
 
-    for (int layer = 0; layer < layers; layer++) {
+    for (unsigned int layer = 0; layer < layers; layer++) {
         oldestParents = tree[layer];
 
-        std::vector<GameObject*> newLayerObject;
+        std::vector<Object*> newLayerObject;
         for (auto* oldestParent : oldestParents) {
-            std::vector<GameObject*> currentParents = GetParents(oldestParent);
+            std::vector<Object*> currentParents = GetParents(oldestParent);
             newLayerObject.insert(newLayerObject.end(), 
                     std::make_move_iterator(currentParents.begin()),
                     std::make_move_iterator(currentParents.end()));
@@ -276,24 +274,24 @@ std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetParentTree
     }
     return tree;
 }
-std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetChildrenTree(GameObject* gameObject, unsigned int layers) {
+std::unordered_map<int, std::vector<Object*>> HierarchySystem::GetChildrenTree(Object* gameObject, unsigned int layers) {
     HierarchyNode* node = FindNode(gameObject);
     if (!node) {
-        AddGameObject(gameObject); 
-        return std::unordered_map<int, std::vector<GameObject*>>();
+        AddObject(gameObject); 
+        return std::unordered_map<int, std::vector<Object*>>();
     }
 
-    std::unordered_map<int, std::vector<GameObject*>> tree;
+    std::unordered_map<int, std::vector<Object*>> tree;
 
-    std::vector<GameObject*> yengestChilds = GetChilds(gameObject);
+    std::vector<Object*> yengestChilds = GetChilds(gameObject);
     tree.emplace(0, yengestChilds);
 
-    for (int layer = 0; layer < layers; layer++) {
+    for (unsigned int layer = 0; layer < layers; layer++) {
         yengestChilds = tree[layer];
 
-        std::vector<GameObject*> newLayerObject;
+        std::vector<Object*> newLayerObject;
         for (auto* yangChild : yengestChilds) {
-            std::vector<GameObject*> currentChilds = GetChilds(yangChild);
+            std::vector<Object*> currentChilds = GetChilds(yangChild);
             newLayerObject.insert(newLayerObject.end(), 
                     std::make_move_iterator(currentChilds.begin()),
                     std::make_move_iterator(currentChilds.end()));
@@ -306,22 +304,22 @@ std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetChildrenTr
     return tree;
 }
 
-std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetTreeAroundObject(GameObject* gameObject, unsigned int up, unsigned int down) {
+std::unordered_map<int, std::vector<Object*>> HierarchySystem::GetTreeAroundObject(Object* gameObject, unsigned int up, unsigned int down) {
     HierarchyNode* node = FindNode(gameObject);
     if (!node) {
-        AddGameObject(gameObject);
-        return std::unordered_map<int, std::vector<GameObject*>>();
+        AddObject(gameObject);
+        return std::unordered_map<int, std::vector<Object*>>();
     }
 
-    std::unordered_map<int, std::vector<GameObject*>> tree;
+    std::unordered_map<int, std::vector<Object*>> tree;
 
-    tree.emplace(0, std::vector<GameObject*>{ gameObject });
+    tree.emplace(0, std::vector<Object*>{ gameObject });
 
-    std::vector<GameObject*> currentLayer = { gameObject };
+    std::vector<Object*> currentLayer = { gameObject };
     for (int layer = 1; layer <= static_cast<int>(up); ++layer) {
-        std::vector<GameObject*> nextLayer;
+        std::vector<Object*> nextLayer;
         for (auto* obj : currentLayer) {
-            std::vector<GameObject*> parents = GetParents(obj);
+            std::vector<Object*> parents = GetParents(obj);
             for (auto* parent : parents) {
                 AddUniqueObject(nextLayer, parent);
             }
@@ -333,9 +331,9 @@ std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetTreeAround
 
     currentLayer = { gameObject };
     for (int layer = 1; layer <= static_cast<int>(down); ++layer) {
-        std::vector<GameObject*> nextLayer;
+        std::vector<Object*> nextLayer;
         for (auto* obj : currentLayer) {
-            std::vector<GameObject*> children = GetChilds(obj);
+            std::vector<Object*> children = GetChilds(obj);
             for (auto* child : children) {
                 AddUniqueObject(nextLayer, child);
             }
@@ -348,24 +346,24 @@ std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetTreeAround
     return tree;
 }
 
-std::unordered_map<int, std::vector<GameObject*>> HierarchySystem::GetAllTree() {
-    std::unordered_map<int, std::vector<GameObject*>> tree;
+std::unordered_map<int, std::vector<Object*>> HierarchySystem::GetAllTree() {
+    std::unordered_map<int, std::vector<Object*>> tree;
 
-    std::vector<GameObject*> roots;
+    std::vector<Object*> roots;
     for (auto& [id, node] : nodes) {
         if (node.parentsIds.empty()) {
             roots.push_back(node.object);
         }
     }
 
-    std::vector<GameObject*> currentLayer = roots;
+    std::vector<Object*> currentLayer = roots;
     int layer = 0;
     while (!currentLayer.empty()) {
         tree.emplace(layer, currentLayer);
 
-        std::vector<GameObject*> nextLayer;
+        std::vector<Object*> nextLayer;
         for (auto* obj : currentLayer) {
-            std::vector<GameObject*> children = GetChilds(obj);
+            std::vector<Object*> children = GetChilds(obj);
             for (auto* child : children) {
                 AddUniqueObject(nextLayer, child);
             }

@@ -57,8 +57,8 @@ namespace Physic {
             needSort = true;
         }
 
-        void AddByObject(GameObject* gameObject) override;
-        void RemoveByObject(GameObject* gameObject) override;
+        void AddByObject(Object* gameObject) override;
+        void RemoveByObject(Object* gameObject) override;
 
         Body::BodyRegistry& GetBodyRegistry() { return bodyRegistry; }
         Events::PhysicEventBus& GetEventBus() { return eventBus; }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 
 namespace Domains {
     class IDomainSystem {
@@ -12,7 +12,7 @@ namespace Domains {
         virtual void EndFrameDomain() {}
         virtual void DestroyDomain() {}
 
-        virtual void AddByObject(GameObject* gameObject) = 0;
-        virtual void RemoveByObject(GameObject* gameObject) = 0;
+        virtual void AddByObject(Object* gameObject) = 0;
+        virtual void RemoveByObject(Object* gameObject) = 0;
     };
 }

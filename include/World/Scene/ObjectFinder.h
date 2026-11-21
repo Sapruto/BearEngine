@@ -4,9 +4,9 @@
 #include <vector>
 #include <utility>
 
-class GameObject;
+class Object;
 
-class GameObjectFinder {
+class ObjectFinder {
 public:
     using TypeId = const void*;
 
@@ -18,10 +18,10 @@ public:
 
     struct CachedQuery {
         TypeId type = nullptr;
-        std::vector<GameObject*> results;
+        std::vector<Object*> results;
         bool valid = false;
 
-        CachedQuery(TypeId t, std::vector<GameObject*> r)
+        CachedQuery(TypeId t, std::vector<Object*> r)
             : type(t), results(std::move(r)), valid(true) {}
     };
 
@@ -29,10 +29,10 @@ private:
     std::vector<CachedQuery> queryCache;
 
 public:
-    GameObjectFinder() = default;
+    ObjectFinder() = default;
 
     template<typename T, typename Provider>
-    std::vector<GameObject*> Find(Provider&& provider) {
+    std::vector<Object*> Find(Provider&& provider) {
         const TypeId type = TypeTag<T>();
 
         for (auto& cache : queryCache) {
@@ -41,7 +41,7 @@ public:
             }
         }
 
-        std::vector<GameObject*> result = provider();
+        std::vector<Object*> result = provider();
 
         for (auto& cache : queryCache) {
             if (cache.type == type) {

@@ -2,7 +2,7 @@
 
 #include "World/Scene/Scene.h"
 #include "World/Scene/SceneEvent.h"
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 
 #include <algorithm>
 
@@ -29,14 +29,14 @@ void SceneEventBus::OnSceneDestroy() {
     RebuildIndices();
 }
 
-void SceneEventBus::OnAddObject(GameObject* gameObject) {
+void SceneEventBus::OnAddObject(Object* gameObject) {
     if (!gameObject) return;
     for (auto* e : onAddObject) {
         if (e->IsEnabled()) e->OnAddObject(gameObject);
     }
 }
 
-void SceneEventBus::OnRemoveObject(GameObject* gameObject) {
+void SceneEventBus::OnRemoveObject(Object* gameObject) {
     if (!gameObject) return;
     for (auto* e : onRemoveObject) {
         if (e->IsEnabled()) e->OnRemoveObject(gameObject);

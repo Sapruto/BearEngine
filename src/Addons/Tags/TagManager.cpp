@@ -2,7 +2,7 @@
 
 #include "Aspects/Tags/Tag.h" 
 #include "Aspects/Tags/TagLibrary.h"
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 #include <vector>
 #include <unordered_map>
 
@@ -15,7 +15,7 @@ TagManager& TagManager::GetInstance() {
     return *instance;
 }
 
-void TagManager::RegisterObject(GameObject* obj, const TagLibrary& tag, bool unreggisstred = false){
+void TagManager::RegisterObject(Object* obj, const TagLibrary& tag, bool unreggisstred = false){
     if(unreggisstred) UnregisterObject(obj);
     
     taggedObjects[tag].push_back(obj);
@@ -29,7 +29,7 @@ void TagManager::RegisterObject(GameObject* obj, const TagLibrary& tag, bool unr
     }
 }
 
-void TagManager::UnregisterObject(GameObject* obj) {
+void TagManager::UnregisterObject(Object* obj) {
     for (auto& [tag, objects] : taggedObjects) {
         auto it = std::find(objects.begin(), objects.end(), obj);
         if (it != objects.end()) {
@@ -41,12 +41,12 @@ void TagManager::UnregisterObject(GameObject* obj) {
     }
 }
 
-void TagManager::ChangeTag(GameObject* obj, const TagLibrary& newTag){
+void TagManager::ChangeTag(Object* obj, const TagLibrary& newTag){
     UnregisterObject(obj);
     RegisterObject(obj, newTag);
 }
 
-std::vector<GameObject*> TagManager::FindObjectsWithTag(const TagLibrary& tag){
+std::vector<Object*> TagManager::FindObjectsWithTag(const TagLibrary& tag){
     auto it = taggedObjects.find(tag);
     if (it != taggedObjects.end()) {
         return it->second;

@@ -53,7 +53,7 @@ std::string SceneSerializer::GenerateTextThroughScene(Scene& scene) {
     auto componentParser = find(ChunkTokens::component);
 
     if (objectParser && componentsParser && componentParser) {
-        for (auto* obj : scene.GetGameObjects()) {
+        for (auto* obj : scene.GetObjects()) {
             if (!obj) continue;
 
             state.currentObject = obj;

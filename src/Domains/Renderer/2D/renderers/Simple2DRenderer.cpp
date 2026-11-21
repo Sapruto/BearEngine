@@ -61,7 +61,7 @@ void Simple2DRenderer::RenderSprite(SpriteComponent* sprite, const Matrix4x4f& v
     Texture* tex = sprite->GetTexture();
     if (!tex || !tex->IsLoaded()) return;
     
-    GameObject* go = sprite->GetGameObject();
+    Object* go = sprite->GetObject();
     if (!go) return;
     
     Transform2D* transform = go->GetComponentOfType<Transform2D>();

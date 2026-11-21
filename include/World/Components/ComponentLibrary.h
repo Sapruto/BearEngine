@@ -59,7 +59,7 @@ public:
     }
 
     template<typename T>
-    static void Attach(GameObject* obj, const std::string& name) {
+    static void Attach(Object* obj, const std::string& name) {
         if (name == typeToName[typeid(T).name()]) {
             obj->AddComponent<T>();
         }

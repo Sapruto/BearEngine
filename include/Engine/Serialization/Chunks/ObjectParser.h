@@ -18,7 +18,7 @@ namespace Serialization::Chunks {
 
         void OnOpen(const std::string& token, ParserState& state) override {
             state.Push(ParseContext::OBJECT);
-            state.currentObject = std::make_unique<GameObject>();
+            state.currentObject = std::make_unique<Object>();
         }
 
         void OnKeyValue(const std::string& key, const std::string& value, ParserState& state) override {
@@ -32,7 +32,7 @@ namespace Serialization::Chunks {
         void OnClose(ParserState& state) override {
             if (!state.currentObject || !state.scene) return;
 
-            state.scene->AddGameObject(std::move(state.currentObject));
+            state.scene->AddObject(std::move(state.currentObject));
             state.currentObject.reset();
             state.Pop(ParseContext::OBJECT);
         }

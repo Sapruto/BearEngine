@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <limits>
 #include <cmath> 
-#include "GameObject.h"
+#include "Objects/Object.h"
 #include "CollisionDomain.h" 
 
 Polygon2D::Polygon2D(const std::vector<Vector2f>& vertices) 

@@ -42,7 +42,7 @@ private:
     }
 
     void InjectComponentsInDomains(Scene* currentScene) {
-        componentInjector->InjectAll(*domainRoot, currentScene->GetGameObjects());
+        componentInjector->InjectAll(*domainRoot, currentScene->GetObjects());
     }
 
 public:

@@ -3,7 +3,7 @@
 #include "SpriteComponent.h"
 #include "Transform2D.h"
 #include "Camera2D.h"
-#include "GameObject.h"
+#include "Objects/Object.h"
 #include <cmath>
 
 void UVManager2D::UpdateUVs(const std::vector<SpriteComponent*>& sprites) {
@@ -17,7 +17,7 @@ void UVManager2D::UpdateUVs(const std::vector<SpriteComponent*>& sprites) {
         if (!sprite) continue;
         
         int id = sprite->GetID();
-        GameObject* go = sprite->GetGameObject();
+        Object* go = sprite->GetObject();
         if (!go) continue;
         
         Transform2D* transform = go->GetComponentOfType<Transform2D>();
@@ -94,7 +94,7 @@ SpriteUVData UVManager2D::CalculateSpriteUV(SpriteComponent* sprite) {
     data.isVisible = false;
     data.isInFrustum = false;
     
-    GameObject* go = sprite->GetGameObject();
+    Object* go = sprite->GetObject();
     if (!go) return data;
     
     Transform2D* transform = go->GetComponentOfType<Transform2D>();

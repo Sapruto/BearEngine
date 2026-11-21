@@ -5,15 +5,15 @@
 #include <unordered_map>
 #include <cstdint>
 
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 
 struct HierarchyNode {
-    GameObject* object;
+    Object* object;
     std::vector<uint32_t> parentsIds;
     std::vector<uint32_t> childrenIds;
 
     HierarchyNode() = default;
-    HierarchyNode(GameObject* object) : object(object) {}
+    HierarchyNode(Object* object) : object(object) {}
 };
 
 enum class DeleteStrategy {
@@ -23,38 +23,38 @@ enum class DeleteStrategy {
 
 class HierarchySystem {
     std::unordered_map<uint32_t, HierarchyNode> nodes;
-    std::unordered_map<GameObject*, uint32_t> objectToId; 
+    std::unordered_map<Object*, uint32_t> objectToId; 
 
     std::atomic<uint32_t> nextId = 1;
 
     void AddUniqueId(std::vector<uint32_t>& vec, uint32_t id);
-    void AddUniqueObject(std::vector<GameObject*>& vec, GameObject* obj);
+    void AddUniqueObject(std::vector<Object*>& vec, Object* obj);
 
-    HierarchyNode* FindNode(GameObject* obj);
-    std::vector<GameObject*> GetObjectsByIds(std::vector<uint32_t> ids);
+    HierarchyNode* FindNode(Object* obj);
+    std::vector<Object*> GetObjectsByIds(std::vector<uint32_t> ids);
 
-    void RemoveGameObjectRecursive(GameObject* gameObjectToDelete, DeleteStrategy strategy);
+    void RemoveObjectRecursive(Object* gameObjectToDelete, DeleteStrategy strategy);
 
 public:
     HierarchySystem() = default;
     ~HierarchySystem() = default;
 
-    void AddGameObject(GameObject* newGameObject);
+    void AddObject(Object* newObject);
 
-    void AddCommunication(GameObject* object, std::vector<GameObject*> others, bool isChildren);
-    void RemoveCommunication(GameObject* object, GameObject* other, bool isChildren);
+    void AddCommunication(Object* object, std::vector<Object*> others, bool isChildren);
+    void RemoveCommunication(Object* object, Object* other, bool isChildren);
 
-    void RemoveGameObject(GameObject* gameObjectToDelete, DeleteStrategy strategy);
+    void RemoveObject(Object* gameObjectToDelete, DeleteStrategy strategy);
 
-    GameObject* GetParent(GameObject* gameObject, unsigned int index = 0);
-    std::vector<GameObject*> GetParents(GameObject* gameObject);
+    Object* GetParent(Object* gameObject, unsigned int index = 0);
+    std::vector<Object*> GetParents(Object* gameObject);
 
-    GameObject* GetChild(GameObject* gameObject, unsigned int index = 0);
-    std::vector<GameObject*> GetChilds(GameObject* gameObject);
+    Object* GetChild(Object* gameObject, unsigned int index = 0);
+    std::vector<Object*> GetChilds(Object* gameObject);
 
-    std::unordered_map<int, std::vector<GameObject*>> GetParentTree(GameObject* gameObject, unsigned int layers);
-    std::unordered_map<int, std::vector<GameObject*>> GetChildrenTree(GameObject* gameObject, unsigned int layers);
-    std::unordered_map<int, std::vector<GameObject*>> GetTreeAroundObject(GameObject* gameObject, unsigned int up, unsigned int down);
+    std::unordered_map<int, std::vector<Object*>> GetParentTree(Object* gameObject, unsigned int layers);
+    std::unordered_map<int, std::vector<Object*>> GetChildrenTree(Object* gameObject, unsigned int layers);
+    std::unordered_map<int, std::vector<Object*>> GetTreeAroundObject(Object* gameObject, unsigned int up, unsigned int down);
     
-    std::unordered_map<int, std::vector<GameObject*>> GetAllTree();
+    std::unordered_map<int, std::vector<Object*>> GetAllTree();
 };

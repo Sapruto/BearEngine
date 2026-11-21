@@ -1,6 +1,6 @@
 #pragma once
 
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 #include "Domains/Collisions/Core/CollisionDomain.h"
 #include "Domains/Collisions/Core/ICollisionDetector.h"
 #include "Domains/Collisions/3D/CollisionDetector3D.h"
@@ -64,7 +64,7 @@ namespace Physic::Mechanics::Contact {
 
         static Body::PhysicalBody* BodyFromShape(IShape3D* shape) {
             if (!shape) return nullptr;
-            auto* go = shape->GetGameObject();
+            auto* go = shape->GetObject();
             if (!go) return nullptr;
             return go->GetComponentOfType<Body::PhysicalBody>();
         }

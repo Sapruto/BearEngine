@@ -1,0 +1,132 @@
+#pragma once
+
+#include "Types.h"
+#include "DataTag.h"
+
+#include <atomic>
+#include <vector>
+
+namespace World::Objects::Data {
+    template<typename T>
+    concept PoolData =
+        std::is_base_of_v<DataTag, T> &&
+        std::is_object_v<T> &&
+        !std::is_abstract_v<T> &&
+        std::move_constructible<T> &&
+        std::destructible<T>;
+    
+    class IDataPool {
+    private:
+        PoolId id = PoolId();
+        inline static std::atomic<PoolId> nextId{0};
+
+    public:
+        IDataPool() : id(nextId.fetch_add(1)) {}
+        virtual ~IDataPool() = default;
+
+        virtual bool RemoveData(DataId dataId) = 0;
+
+        PoolId GetPoolId() const { return id; }
+    };
+
+    template<PoolData DataT>
+    class DataPool : public IDataPool {
+    private:
+        struct Slot {
+            GenOrIndex denseIndex = 0;
+            GenOrIndex generation = 1;
+            bool isAlive = false;
+        };
+
+        std::vector<DataT> allData;
+        std::vector<GenOrIndex> denseToSlot;
+        std::vector<Slot> slots;
+        std::vector<GenOrIndex> freeIndices;
+
+    public:
+        struct AddDataResult {
+            DataId id = DataId(InvalidDataId);
+            DataT* dataT = nullptr;
+        };
+
+        DataPool() = default;
+        ~DataPool() = default;
+
+        AddDataResult AddDataAndGet(DataT data) {
+            GenOrIndex slotIndex = 0;
+
+            if (!freeIndices.empty()) {
+                slotIndex = freeIndices.back();
+                freeIndices.pop_back();
+            }
+            else {
+                slotIndex = static_cast<GenOrIndex>(slots.size());
+                slots.emplace_back();
+            }
+
+            const GenOrIndex denseIdx = static_cast<GenOrIndex>(allData.size());
+            allData.push_back(std::move(data));
+            denseToSlot.push_back(slotIndex);
+
+            Slot& slot = slots[slotIndex];
+            slot.denseIndex = denseIdx;
+            slot.isAlive = true;
+
+            return AddDataResult{
+                .id = MakeDataId(slotIndex, slot.generation),
+                .dataT = &allData[denseIdx]
+            };
+        }
+
+        DataId AddData(DataT data) {
+            return AddDataAndGet(std::move(data)).id;
+        }
+
+        bool RemoveData(DataId id) override {
+            const GenOrIndex slotIdx = GetIndex(id);
+            const GenOrIndex gen = GetGen(id);
+
+            if (slotIdx >= slots.size()) return false;
+
+            Slot& slotToRemove = slots[slotIdx];
+            if (!slotToRemove.isAlive || slotToRemove.generation != gen) return false;
+
+            const GenOrIndex denseIdxToRemove = slotToRemove.denseIndex;
+            const GenOrIndex lastDenseIdx = static_cast<GenOrIndex>(allData.size() - 1);
+
+            if (denseIdxToRemove != lastDenseIdx) {
+                const GenOrIndex movedSlotIdx = denseToSlot[lastDenseIdx];
+
+                allData[denseIdxToRemove] = std::move(allData[lastDenseIdx]);
+                denseToSlot[denseIdxToRemove] = movedSlotIdx;
+                slots[movedSlotIdx].denseIndex = denseIdxToRemove;
+            }
+
+            allData.pop_back();
+            denseToSlot.pop_back();
+
+            slotToRemove.isAlive = false;
+            slotToRemove.generation++;
+            if (slotToRemove.generation == 0) slotToRemove.generation = 1;
+
+            freeIndices.push_back(slotIdx);
+            return true;
+        }
+
+        DataT* GetDataPtr(DataId id) {
+            const GenOrIndex slotIdx = GetIndex(id);
+            const GenOrIndex gen = GetGen(id);
+
+            if (slotIdx >= slots.size()) return nullptr;
+
+            const Slot& slot = slots[slotIdx];
+            if (!slot.isAlive || slot.generation != gen) return nullptr;
+
+            return &allData[slot.denseIndex];
+        }
+
+        const std::vector<DataT>& GetAllData() const {
+            return allData;
+        }
+    };
+}

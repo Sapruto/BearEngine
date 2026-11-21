@@ -2,7 +2,7 @@
 
 #include "ResourceSystem.h"
 #include "Transform2D.h"
-#include "GameObject.h"
+#include "Objects/Object.h"
 #include "World/Scene/Scene.h"
 #include <glad/glad.h>
 #include <cstring>

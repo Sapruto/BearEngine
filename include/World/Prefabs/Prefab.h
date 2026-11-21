@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../GameObject.h"
+#include "../Objects/Object.h"
 #include "World/Hierarchy/HierarchySystem.h"
 #include "Engine/Serialization/SerializeField.h"
 
@@ -18,8 +18,8 @@ namespace World::Prefabs {
         std::vector<std::string> childPrefabUuids;
         std::vector<uint32_t> childPrefabIds;
 
-        std::unique_ptr<GameObject> rootObject;
-        std::vector<std::unique_ptr<GameObject>> gameObjects;
+        std::unique_ptr<Object> rootObject;
+        std::vector<std::unique_ptr<Object>> gameObjects;
 
         HierarchySystem hierarchy;
 

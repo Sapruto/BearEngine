@@ -40,8 +40,8 @@ std::vector<SpriteComponent*> Transparent2DRenderer::SortByDepth(const std::vect
         [camera](SpriteComponent* a, SpriteComponent* b) {
             if (!a || !b) return false;
             
-            GameObject* goA = a->GetGameObject();
-            GameObject* goB = b->GetGameObject();
+            Object* goA = a->GetObject();
+            Object* goB = b->GetObject();
             if (!goA || !goB) return false;
 
             Transform2D* ta = goA->GetComponentOfType<Transform2D>();
@@ -99,7 +99,7 @@ void Transparent2DRenderer::RenderSprite(SpriteComponent* sprite, const Matrix4x
     Texture* tex = sprite->GetTexture();
     if (!tex || !tex->IsLoaded()) return;
     
-    GameObject* go = sprite->GetGameObject();
+    Object* go = sprite->GetObject();
     if (!go) return;
     
     Transform2D* transform = go->GetComponentOfType<Transform2D>();

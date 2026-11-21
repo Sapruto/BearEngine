@@ -56,7 +56,7 @@ namespace Physic::Mass {
                 if (!feature) continue;
                 if (!feature->IsVolumeFromCollider()) continue;
 
-                auto* poly = body->GetGameObject()
+                auto* poly = body->GetObject()
                                 ->GetComponentOfType<IShape>();
                 if (!poly) {
                     if (warnedBodies.insert(body).second) {

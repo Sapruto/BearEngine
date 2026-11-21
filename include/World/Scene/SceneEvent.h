@@ -4,7 +4,7 @@
 #include <type_traits>
 
 class Scene;
-class GameObject;
+class Object;
 
 class SceneEvent {
 public:
@@ -32,8 +32,8 @@ public:
     virtual void OnSceneUpdate()  {}
     virtual void OnSceneDestroy() {}
 
-    virtual void OnAddObject([[maybe_unused]] GameObject* gameObject)  {}
-    virtual void OnRemoveObject([[maybe_unused]] GameObject* gameObject)  {}
+    virtual void OnAddObject([[maybe_unused]] Object* gameObject)  {}
+    virtual void OnRemoveObject([[maybe_unused]] Object* gameObject)  {}
 
     bool IsEnabled() const { return enabled; }
     void SetEnabled(bool e) { enabled = e; }

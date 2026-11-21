@@ -64,14 +64,14 @@ void PhysicDomain::DestroyDomain() {
     GetEventBus().ClearAll();
 }
 
-void PhysicDomain::AddByObject(GameObject* gameObject) {
+void PhysicDomain::AddByObject(Object* gameObject) {
     if (!gameObject) return;
     Body::PhysicalBody* body = gameObject->GetComponentOfType<Body::PhysicalBody>();
     if (!body) return;
     bodyRegistry.Register(body);
 }
 
-void PhysicDomain::RemoveByObject(GameObject* gameObject) {
+void PhysicDomain::RemoveByObject(Object* gameObject) {
     if (!gameObject) return;
     Body::PhysicalBody* body = gameObject->GetComponentOfType<Body::PhysicalBody>();
     if (!body) return;

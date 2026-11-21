@@ -1,6 +1,6 @@
 #include "Math/Transform/Transform3D.h"
 
-#include "World/GameObject.h"
+#include "World/Objects/Object.h"
 #include "World/Hierarchy/HierarchySystem.h"
 #include <cmath>
 
@@ -22,7 +22,7 @@ void Transform3D::UpdateWorld() {
 
     HierarchySystem* sys = gameObject->GetHierarchySystem();
     if (sys) {
-        std::vector<GameObject*> ps = sys->GetParents(gameObject);
+        std::vector<Object*> ps = sys->GetParents(gameObject);
         if (!ps.empty()) {
             Transform3D* pt = ps[0]->GetComponentOfType<Transform3D>();
             if (pt) {
@@ -134,7 +134,7 @@ void Transform3D::LookAt(const Vector3f& target) {
     Quaternionf localQ = worldQ;
     HierarchySystem* sys = gameObject->GetHierarchySystem();
     if (sys) {
-        std::vector<GameObject*> ps = sys->GetParents(gameObject);
+        std::vector<Object*> ps = sys->GetParents(gameObject);
         if (!ps.empty()) {
             Transform3D* pt = ps[0]->GetComponentOfType<Transform3D>();
             if (pt) {
@@ -219,7 +219,7 @@ void Transform3D::SetGlobalPositionAsLocal(const Vector3f& p, bool considerParen
     if (considerParents) {
         HierarchySystem* sys = gameObject ? gameObject->GetHierarchySystem() : nullptr;
         if (sys) {
-            std::vector<GameObject*> ps = sys->GetParents(gameObject);
+            std::vector<Object*> ps = sys->GetParents(gameObject);
             if (!ps.empty()) {
                 Transform3D* pt = ps[0]->GetComponentOfType<Transform3D>();
                 if (pt) {
@@ -255,7 +255,7 @@ void Transform3D::SetGlobalScaleAsLocal(const Vector3f& s, bool considerParents)
     if (considerParents) {
         HierarchySystem* sys = gameObject ? gameObject->GetHierarchySystem() : nullptr;
         if (sys) {
-            std::vector<GameObject*> ps = sys->GetParents(gameObject);
+            std::vector<Object*> ps = sys->GetParents(gameObject);
             if (!ps.empty()) {
                 Transform3D* pt = ps[0]->GetComponentOfType<Transform3D>();
                 if (pt) {
@@ -280,7 +280,7 @@ void Transform3D::SetGlobalRotationAsLocal(const Quaternionf& r, bool considerPa
     if (considerParents) {
         HierarchySystem* sys = gameObject ? gameObject->GetHierarchySystem() : nullptr;
         if (sys) {
-            std::vector<GameObject*> ps = sys->GetParents(gameObject);
+            std::vector<Object*> ps = sys->GetParents(gameObject);
             if (!ps.empty()) {
                 Transform3D* pt = ps[0]->GetComponentOfType<Transform3D>();
                 if (pt) {

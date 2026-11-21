@@ -42,11 +42,11 @@ namespace Serialization::Chunks {
             return result;
         }
 
-        static std::string IdsToString(const std::vector<GameObject*>& objects,
-                                       const std::vector<GameObject*>& allObjects) {
+        static std::string IdsToString(const std::vector<Object*>& objects,
+                                       const std::vector<Object*>& allObjects) {
             std::string result;
             bool first = true;
-            for (GameObject* obj : objects) {
+            for (Object* obj : objects) {
                 if (!obj) continue;
                 auto it = std::find(allObjects.begin(), allObjects.end(), obj);
                 if (it == allObjects.end()) continue;
@@ -59,11 +59,11 @@ namespace Serialization::Chunks {
             return result;
         }
 
-        static GameObject* ObjectById(Scene* scene, uint32_t id) {
+        static Object* ObjectById(Scene* scene, uint32_t id) {
             if (!scene) return nullptr;
-            auto objects = scene->GetGameObjects();
+            auto objects = scene->GetObjects();
             if (id >= objects.size()) return nullptr;
-            return const_cast<GameObject*>(objects[id]);
+            return const_cast<Object*>(objects[id]);
         }
 
     public:
@@ -114,23 +114,23 @@ namespace Serialization::Chunks {
             if (!hierarchy) return;
 
             for (auto& [objectId, link] : rawLinks) {
-                GameObject* object = ObjectById(state.scene, objectId);
+                Object* object = ObjectById(state.scene, objectId);
                 if (!object) continue;
 
                 if (!link.parents.empty()) {
-                    std::vector<GameObject*> parents;
+                    std::vector<Object*> parents;
                     parents.reserve(link.parents.size());
                     for (uint32_t pid : link.parents) {
-                        if (GameObject* p = ObjectById(state.scene, pid)) parents.push_back(p);
+                        if (Object* p = ObjectById(state.scene, pid)) parents.push_back(p);
                     }
                     if (!parents.empty()) hierarchy->AddCommunication(object, parents, false);
                 }
 
                 if (!link.children.empty()) {
-                    std::vector<GameObject*> children;
+                    std::vector<Object*> children;
                     children.reserve(link.children.size());
                     for (uint32_t cid : link.children) {
-                        if (GameObject* c = ObjectById(state.scene, cid)) children.push_back(c);
+                        if (Object* c = ObjectById(state.scene, cid)) children.push_back(c);
                     }
                     if (!children.empty()) hierarchy->AddCommunication(object, children, true);
                 }
@@ -146,14 +146,14 @@ namespace Serialization::Chunks {
             if (!state.hierarchy || !state.scene) return;
             state.Push(ParseContext::HIERARCHY);
 
-            auto allObjects = state.scene->GetGameObjects();
+            auto allObjects = state.scene->GetObjects();
 
             for (size_t i = 0; i < allObjects.size(); ++i) {
-                GameObject* obj = const_cast<GameObject*>(allObjects[i]);
+                Object* obj = const_cast<Object*>(allObjects[i]);
                 if (!obj) continue;
 
-                std::vector<GameObject*> parents  = state.hierarchy->GetParents(obj);
-                std::vector<GameObject*> children = state.hierarchy->GetChilds(obj);
+                std::vector<Object*> parents  = state.hierarchy->GetParents(obj);
+                std::vector<Object*> children = state.hierarchy->GetChilds(obj);
 
                 if (parents.empty() && children.empty()) continue;
 

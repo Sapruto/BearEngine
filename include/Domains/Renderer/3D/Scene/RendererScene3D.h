@@ -107,11 +107,11 @@ namespace Renderer::R3D {
         }
         void ClearLights() { lights.clear(); isDirty = true; }
 
-        void AddByObject(GameObject* gameObject) override {
+        void AddByObject(Object* gameObject) override {
             Renderable3D* r = gameObject->GetComponentOfType<Renderable3D>();
             if (r) RegisterRenderable(r);
         }
-        void RemoveByObject(GameObject* gameObject) override {
+        void RemoveByObject(Object* gameObject) override {
             Renderable3D* r = gameObject->GetComponentOfType<Renderable3D>();
             if (r) UnregisterRenderable(r);
         }

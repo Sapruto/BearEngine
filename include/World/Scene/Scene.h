@@ -1,10 +1,10 @@
 #pragma once
 
-#include "GameObjectFinder.h"
+#include "ObjectFinder.h"
 #include "SceneEventBus.h"
 #include "ComponentCatalog.h"
 
-#include "../GameObject.h"
+#include "../Objects/Object.h"
 #include "../Hierarchy/HierarchySystem.h"
 #include "SceneEvent.h"
 
@@ -16,12 +16,12 @@ class Component;
 
 class Scene {
 private:
-    GameObjectFinder finder;
+    ObjectFinder finder;
     SceneEventBus eventBus;
     ComponentCatalog componentCatalog;
 
-    std::vector<std::unique_ptr<GameObject>> gameObjects;
-    std::vector<GameObject*> objectsToRemove;
+    std::vector<std::unique_ptr<Object>> gameObjects;
+    std::vector<Object*> objectsToRemove;
 
     std::unique_ptr<HierarchySystem> hierarchySystem;
 
@@ -42,17 +42,17 @@ public:
     Scene& operator=(Scene&&) = default;
     ~Scene() = default;
 
-    GameObject* AddGameObject(std::unique_ptr<GameObject> gameObject);
-    void AddGameObjects(std::vector<std::unique_ptr<GameObject>> objects);
-    GameObject* CreateGameObject();
-    void RemoveGameObject(GameObject* gameObject);
-    void QueueRemoveGameObject(GameObject* gameObject);
+    Object* AddObject(std::unique_ptr<Object> gameObject);
+    void AddObjects(std::vector<std::unique_ptr<Object>> objects);
+    Object* CreateObject();
+    void RemoveObject(Object* gameObject);
+    void QueueRemoveObject(Object* gameObject);
     void ProcessRemovalQueue();
 
     template<typename T>
-    std::vector<GameObject*> FindGameObjectsWithComponent() {
+    std::vector<Object*> FindObjectsWithComponent() {
         return finder.Find<T>([this]() {
-            std::vector<GameObject*> result;
+            std::vector<Object*> result;
             for (const auto& obj : gameObjects) {
                 if (obj && !obj->IsDestroyed() && obj->GetComponentOfType<T>() != nullptr) {
                     result.push_back(obj.get());
@@ -61,7 +61,7 @@ public:
             return result;
         });
     }
-    const std::vector<GameObject*> GetGameObjects() const;
+    const std::vector<Object*> GetObjects() const;
 
     void SetActive(bool active);
     void InitializeScene();
@@ -84,7 +84,7 @@ public:
     HierarchySystem* GetHierarchySystem() { return hierarchySystem.get(); }
     const HierarchySystem* GetHierarchySystem() const { return hierarchySystem.get(); }
 
-    GameObjectFinder& GetFinder() { return finder; }
+    ObjectFinder& GetFinder() { return finder; }
     SceneEventBus& GetEventBus() { return eventBus; }
     ComponentCatalog& GetCatalog() { return componentCatalog; }
 };

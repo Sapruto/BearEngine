@@ -40,7 +40,7 @@ namespace Physic::Transform {
                 if (!body) continue;
 
                 auto* feature = body->GetFeatureOfType<TransformFeature>();
-                auto* transform = body->GetGameObject()->GetComponentOfType<Transform3D>();
+                auto* transform = body->GetObject()->GetComponentOfType<Transform3D>();
                 if (!feature || !transform) continue;
 
                 feature->position = transform->GetGlobalPosition();
@@ -56,7 +56,7 @@ namespace Physic::Transform {
                 if (!body) continue;
 
                 auto* feature = body->GetFeatureOfType<TransformFeature>();
-                auto* transform = body->GetGameObject()->GetComponentOfType<Transform3D>();
+                auto* transform = body->GetObject()->GetComponentOfType<Transform3D>();
                 if (!feature || !transform) continue;
                 if (feature->isConst) continue;
 

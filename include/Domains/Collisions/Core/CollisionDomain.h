@@ -19,8 +19,8 @@ public:
     void BeginFrameDomain() override;
     void EndFrameDomain() override;
 
-    void AddByObject(GameObject* gameObject) override;
-    void RemoveByObject(GameObject* gameObject) override;
+    void AddByObject(Object* gameObject) override;
+    void RemoveByObject(Object* gameObject) override;
 
     void AddDetector(std::unique_ptr<ICollisionDetector> detector_) { detector = std::move(detector_); }
 

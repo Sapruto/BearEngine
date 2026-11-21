@@ -23,7 +23,7 @@ void CollisionDomain::EndFrameDomain() {
     detector->ClearInfo();
 }
 
-void CollisionDomain::AddByObject(GameObject* gameObject) {
+void CollisionDomain::AddByObject(Object* gameObject) {
     if (!gameObject) return;
 
     IShape* shape = gameObject->GetComponentDerivedByType<IShape>();
@@ -32,7 +32,7 @@ void CollisionDomain::AddByObject(GameObject* gameObject) {
     registry.Register(shape);
 }
 
-void CollisionDomain::RemoveByObject(GameObject* gameObject) {
+void CollisionDomain::RemoveByObject(Object* gameObject) {
     if (!gameObject) return;
 
     IShape* shape = gameObject->GetComponentDerivedByType<IShape>();
