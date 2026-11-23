@@ -40,3 +40,7 @@ build.sh
 
 docs/api/
 Doxyfile.bak
+
+
+# На будущее сделать для крутого импорта библиотек
+conanfile.txt
