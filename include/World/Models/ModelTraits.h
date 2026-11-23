@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelsFwd.h"
+
 #include <cstdint>
 #include <string_view>
 #include <type_traits>
@@ -35,8 +37,22 @@ namespace World::Models {
         return Detail::HashString(Detail::RawTypeName<CleanT>());
     }
 
-    class ISceneModel;
-    class IObjectModel;
+    struct IModelTypable {
+        virtual ~IModelTypable() = default;
+        virtual ModelTypeId GetTypeId() const noexcept = 0;
+    };
+
+    template <typename BaseInterface, typename IdType>
+    class ModelTypable : public BaseInterface {
+    public:
+        static constexpr ModelTypeId StaticTypeId() noexcept {
+            return GetModelTypeId<IdType>();
+        }
+
+        ModelTypeId GetTypeId() const noexcept final {
+            return StaticTypeId();
+        }
+    };
 
     template <typename T>
     concept IsSceneModel = std::is_base_of_v<ISceneModel, T> && !std::is_same_v<ISceneModel, T>;

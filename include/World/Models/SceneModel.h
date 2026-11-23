@@ -1,12 +1,13 @@
 #pragma once
 
 #include "ModelTraits.h"
+#include "ModelsFwd.h"
 #include <cassert>
 
 namespace World::Models {
     class IObjectModel;
 
-    class ISceneModel {
+    class ISceneModel : public IModelTypable {
     public:
         virtual ~ISceneModel() = default;
 
@@ -17,12 +18,10 @@ namespace World::Models {
 
         virtual void RegisterObject(IObjectModel* model) = 0;
         virtual void UnregisterObject(IObjectModel* model) = 0;
-
-        virtual ModelTypeId GetTypeId() const noexcept = 0;
     };
 
     template<typename TObjectModel>
-    class SceneModelT : public ISceneModel {
+    class SceneModelT : public ModelTypable<ISceneModel, TObjectModel> {
         static_assert(IsObjectModel<TObjectModel>,
                         "TObjectModel must derive from IObjectModel");
     protected:
@@ -40,14 +39,6 @@ namespace World::Models {
         void UnregisterObject(IObjectModel* model) final {
             assert(model != nullptr);
             OnUnregister(*static_cast<TObjectModel*>(model));
-        }
-
-        static constexpr ModelTypeId StaticTypeId() noexcept {
-            return GetModelTypeId<TObjectModel>();
-        }
-
-        ModelTypeId GetTypeId() const noexcept override {
-            return StaticTypeId();
         }
     };
 }

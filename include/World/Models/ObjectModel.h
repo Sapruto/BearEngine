@@ -7,25 +7,14 @@ namespace World::Objects {
 }
 
 namespace World::Models {
-    class IObjectModel {
+    class IObjectModel : public IModelTypable {
     public:
         virtual ~IObjectModel() = default;
         
         virtual void OnAttach(Objects::Object* owner) = 0;
         virtual void OnDetach(Objects::Object* owner) = 0;
-
-        virtual ModelTypeId GetTypeId() const noexcept = 0;
     };
 
     template<typename Derived>
-    class ObjectModelT : public IObjectModel {
-    public:
-        static constexpr ModelTypeId StaticTypeId() noexcept {
-            return GetModelTypeId<Derived>();
-        }
-
-        ModelTypeId GetTypeId() const noexcept override {
-            return StaticTypeId();
-        }
-    };
+    class ObjectModelT : public ModelTypable<IObjectModel, Derived> {};
 }
