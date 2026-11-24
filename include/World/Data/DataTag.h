@@ -1,5 +1,5 @@
 #pragma once
 
-namespace World::Objects::Data {
+namespace World::Data {
     struct DataTag {};
 };

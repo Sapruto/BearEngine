@@ -11,8 +11,8 @@ namespace World::Models {
     public:
         virtual ~IObjectModel() = default;
         
-        virtual void OnAttach(Objects::Object* owner) = 0;
-        virtual void OnDetach(Objects::Object* owner) = 0;
+        virtual void OnAttach([[maybe_unused]] Objects::Object* owner) {}
+        virtual void OnDetach() {}
     };
 
     template<typename Derived>

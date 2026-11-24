@@ -19,7 +19,7 @@ namespace World::Models {
             return hash;
         }
 
-        template <typename T>
+        template<typename T>
         constexpr std::string_view RawTypeName() noexcept {
 #if defined(__clang__) || defined(__GNUC__)
             return __PRETTY_FUNCTION__;
@@ -31,7 +31,7 @@ namespace World::Models {
         }
     }
 
-    template <typename T>
+    template<typename T>
     constexpr ModelTypeId GetModelTypeId() noexcept {
         using CleanT = std::remove_cvref_t<T>;
         return Detail::HashString(Detail::RawTypeName<CleanT>());
@@ -42,7 +42,7 @@ namespace World::Models {
         virtual ModelTypeId GetTypeId() const noexcept = 0;
     };
 
-    template <typename BaseInterface, typename IdType>
+    template<typename BaseInterface, typename IdType>
     class ModelTypable : public BaseInterface {
     public:
         static constexpr ModelTypeId StaticTypeId() noexcept {
@@ -54,9 +54,9 @@ namespace World::Models {
         }
     };
 
-    template <typename T>
+    template<typename T>
     concept IsSceneModel = std::is_base_of_v<ISceneModel, T> && !std::is_same_v<ISceneModel, T>;
 
-    template <typename T>
+    template<typename T>
     concept IsObjectModel = std::is_base_of_v<IObjectModel, T> && !std::is_same_v<IObjectModel, T>;
 }

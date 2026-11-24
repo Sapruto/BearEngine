@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace World::Objects::Data {
+namespace World::Data {
     using DataId = std::uint64_t;
     using GenOrIndex = std::uint32_t;
     using PoolId = std::uint32_t;

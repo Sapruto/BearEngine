@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+using namespace World;
+using namespace World::Objects;
+
 HierarchyNode* HierarchySystem::FindNode(Object* obj) {
     auto idIt = objectToId.find(obj);
     if (idIt == objectToId.end()) return nullptr;

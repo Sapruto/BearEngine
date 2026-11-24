@@ -7,54 +7,56 @@
 
 #include "World/Objects/Object.h"
 
-struct HierarchyNode {
-    Object* object;
-    std::vector<uint32_t> parentsIds;
-    std::vector<uint32_t> childrenIds;
+namespace World {
+    struct HierarchyNode {
+        Objects::Object* object;
+        std::vector<uint32_t> parentsIds;
+        std::vector<uint32_t> childrenIds;
 
-    HierarchyNode() = default;
-    HierarchyNode(Object* object) : object(object) {}
-};
+        HierarchyNode() = default;
+        HierarchyNode(Objects::Object* object) : object(object) {}
+    };
 
-enum class DeleteStrategy {
-    CASCADE,   
-    REATTACH_TO_PARENT 
-};
+    enum class DeleteStrategy {
+        CASCADE,   
+        REATTACH_TO_PARENT 
+    };
 
-class HierarchySystem {
-    std::unordered_map<uint32_t, HierarchyNode> nodes;
-    std::unordered_map<Object*, uint32_t> objectToId; 
+    class HierarchySystem {
+        std::unordered_map<uint32_t, HierarchyNode> nodes;
+        std::unordered_map<Objects::Object*, uint32_t> objectToId; 
 
-    std::atomic<uint32_t> nextId = 1;
+        std::atomic<uint32_t> nextId = 1;
 
-    void AddUniqueId(std::vector<uint32_t>& vec, uint32_t id);
-    void AddUniqueObject(std::vector<Object*>& vec, Object* obj);
+        void AddUniqueId(std::vector<uint32_t>& vec, uint32_t id);
+        void AddUniqueObject(std::vector<Objects::Object*>& vec, Objects::Object* obj);
 
-    HierarchyNode* FindNode(Object* obj);
-    std::vector<Object*> GetObjectsByIds(std::vector<uint32_t> ids);
+        HierarchyNode* FindNode(Objects::Object* obj);
+        std::vector<Objects::Object*> GetObjectsByIds(std::vector<uint32_t> ids);
 
-    void RemoveObjectRecursive(Object* gameObjectToDelete, DeleteStrategy strategy);
+        void RemoveObjectRecursive(Objects::Object* gameObjectToDelete, DeleteStrategy strategy);
 
-public:
-    HierarchySystem() = default;
-    ~HierarchySystem() = default;
+    public:
+        HierarchySystem() = default;
+        ~HierarchySystem() = default;
 
-    void AddObject(Object* newObject);
+        void AddObject(Objects::Object* newObject);
 
-    void AddCommunication(Object* object, std::vector<Object*> others, bool isChildren);
-    void RemoveCommunication(Object* object, Object* other, bool isChildren);
+        void AddCommunication(Objects::Object* object, std::vector<Objects::Object*> others, bool isChildren);
+        void RemoveCommunication(Objects::Object* object, Objects::Object* other, bool isChildren);
 
-    void RemoveObject(Object* gameObjectToDelete, DeleteStrategy strategy);
+        void RemoveObject(Objects::Object* gameObjectToDelete, DeleteStrategy strategy);
 
-    Object* GetParent(Object* gameObject, unsigned int index = 0);
-    std::vector<Object*> GetParents(Object* gameObject);
+        Objects::Object* GetParent(Objects::Object* gameObject, unsigned int index = 0);
+        std::vector<Objects::Object*> GetParents(Objects::Object* gameObject);
 
-    Object* GetChild(Object* gameObject, unsigned int index = 0);
-    std::vector<Object*> GetChilds(Object* gameObject);
+        Objects::Object* GetChild(Objects::Object* gameObject, unsigned int index = 0);
+        std::vector<Objects::Object*> GetChilds(Objects::Object* gameObject);
 
-    std::unordered_map<int, std::vector<Object*>> GetParentTree(Object* gameObject, unsigned int layers);
-    std::unordered_map<int, std::vector<Object*>> GetChildrenTree(Object* gameObject, unsigned int layers);
-    std::unordered_map<int, std::vector<Object*>> GetTreeAroundObject(Object* gameObject, unsigned int up, unsigned int down);
-    
-    std::unordered_map<int, std::vector<Object*>> GetAllTree();
-};
+        std::unordered_map<int, std::vector<Objects::Object*>> GetParentTree(Objects::Object* gameObject, unsigned int layers);
+        std::unordered_map<int, std::vector<Objects::Object*>> GetChildrenTree(Objects::Object* gameObject, unsigned int layers);
+        std::unordered_map<int, std::vector<Objects::Object*>> GetTreeAroundObject(Objects::Object* gameObject, unsigned int up, unsigned int down);
+        
+        std::unordered_map<int, std::vector<Objects::Object*>> GetAllTree();
+    };
+}

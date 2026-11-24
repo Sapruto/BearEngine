@@ -11,12 +11,12 @@
 #include <vector>
 
 namespace World::Models {
-    template <typename T>
+    template<typename T>
     concept HasStaticTypeId = requires {
         { T::StaticTypeId() } -> std::convertible_to<ModelTypeId>;
     };
 
-    template <typename BaseClass>
+    template<typename BaseClass>
     class StorageT {
         struct Entry {
             ModelTypeId id = 0;
@@ -38,7 +38,7 @@ namespace World::Models {
         }
 
     public:
-        template <typename Derived, typename... Args>
+        template<typename Derived, typename... Args>
             requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
         bool Emplace(Args&&... args) {
             const ModelTypeId id = static_cast<ModelTypeId>(Derived::StaticTypeId());
@@ -56,7 +56,7 @@ namespace World::Models {
             return true;
         }
 
-        template <typename Derived>
+        template<typename Derived>
             requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
         Derived* Get() noexcept {
             const ModelTypeId id = static_cast<ModelTypeId>(Derived::StaticTypeId());
@@ -64,7 +64,7 @@ namespace World::Models {
             return nullptr;
         }
 
-        template <typename Derived>
+        template<typename Derived>
             requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
         const Derived* Get() const noexcept {
             constexpr ModelTypeId id = Derived::StaticTypeId();
@@ -77,7 +77,7 @@ namespace World::Models {
             return nullptr;
         }
 
-        template <typename Derived>
+        template<typename Derived>
             requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
         bool Remove() {
             constexpr ModelTypeId id = Derived::StaticTypeId();
@@ -95,7 +95,7 @@ namespace World::Models {
             return false;
         }
 
-        template <typename Fn>
+        template<typename Fn>
         void ForEach(Fn&& fn) {
             for (auto& e : items) {
                 if (e.ptr) fn(*e.ptr);

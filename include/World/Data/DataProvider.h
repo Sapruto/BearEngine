@@ -5,13 +5,15 @@
 #include "DataContainer.h"
 #include "DataPool.h"
 
+#include "../Models/SceneModel.h"
+
 #include <typeindex>
 #include <unordered_map>
 
-namespace World::Objects::Data {
+namespace World::Data {
     using ContainerPool = DataPool<DataContainer>;
 
-    class DataProvider {
+    class DataProvider : public Models::SceneModelT<DataContainer> {
     private:
         struct PoolEntry {
             IDataPool* pool = nullptr;

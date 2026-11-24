@@ -6,7 +6,7 @@
 #include <atomic>
 #include <vector>
 
-namespace World::Objects::Data {
+namespace World::Data {
     template<typename T>
     concept PoolData =
         std::is_base_of_v<DataTag, T> &&
