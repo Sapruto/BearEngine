@@ -27,6 +27,7 @@ namespace World::Scene {
         void DestroyScene();
 
         Models::SceneModelStorage& GetModelStorage() { return sceneModelStorage; }
+        HierarchySystem& GetHierarchy() { return hierarchySystem; }
         SceneEventBus& GetEventBus() { return eventBus; }
     };
 }

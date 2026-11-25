@@ -183,14 +183,17 @@ namespace World::Behaviours {
 
         template<typename T>
             requires (std::is_base_of_v<MonoBehaviour, T>)
-        T* Get() noexcept {
+        T* Get() const noexcept {
             constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
             auto it = behavioursByType.find(targetId);
             if (it == behavioursByType.end()) return nullptr;
 
             for (std::size_t index : it->second) {
-                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
-                    return static_cast<T*>(behaviours[index].get());
+                if (index < behaviours.size() && behaviours[index]) {
+                    MonoBehaviour* candidate = behaviours[index].get();
+                    if (!IsPendingRemoval(candidate) && candidate->GetId().id == targetId) {
+                        return static_cast<T*>(candidate);
+                    }
                 }
             }
             return nullptr;
@@ -198,7 +201,7 @@ namespace World::Behaviours {
 
         template<typename T>
             requires (std::is_base_of_v<MonoBehaviour, T>)
-        std::vector<T*> GetAll() {
+        std::vector<T*> GetAll() const {
             std::vector<T*> result;
             constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
             auto it = behavioursByType.find(targetId);
@@ -206,8 +209,11 @@ namespace World::Behaviours {
 
             result.reserve(it->second.size());
             for (std::size_t index : it->second) {
-                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
-                    result.push_back(static_cast<T*>(behaviours[index].get()));
+                if (index < behaviours.size() && behaviours[index]) {
+                    MonoBehaviour* candidate = behaviours[index].get();
+                    if (!IsPendingRemoval(candidate) && candidate->GetId().id == targetId) {
+                        result.push_back(static_cast<T*>(candidate));
+                    }
                 }
             }
             return result;
