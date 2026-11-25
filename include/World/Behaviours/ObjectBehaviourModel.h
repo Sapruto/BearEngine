@@ -5,9 +5,7 @@
 
 #include <algorithm>
 #include <memory>
-#include <typeindex>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace World::Behaviours {
@@ -18,30 +16,103 @@ namespace World::Behaviours {
         std::vector<std::unique_ptr<MonoBehaviour>> behaviours;
 
         std::unordered_map<MonoBehaviour*, std::size_t> behaviourIndexMap;
-        std::unordered_map<std::type_index, std::unordered_set<std::size_t>> behavioursByType;
-        std::unordered_map<std::uint32_t, std::vector<std::size_t>> sortedByMask;
+        std::unordered_map<BehaviourTypeId, std::vector<std::size_t>> behavioursByType;
+        std::vector<MonoBehaviour*> pendingRemove;
+
+        std::uint32_t combinedMask = MonoBehaviour::None;
 
         bool isAwoken = false;
         bool isStarted = false;
         bool isDestroyed = false;
+        bool isIterating = false;
 
-        void RebuildMaskBuckets() {
-            sortedByMask.clear();
-            for (std::size_t i = 0; i < behaviours.size(); i++) {
-                if (!behaviours[i]) continue;
-                sortedByMask[behaviours[i]->GetOverriddenMask()].push_back(i);
+        void RegisterTypeIndex(const BehaviourId& bId, std::size_t index) {
+            auto insertSorted = [index](std::vector<std::size_t>& vec) {
+                auto pos = std::lower_bound(vec.begin(), vec.end(), index);
+                if (pos == vec.end() || *pos != index) {
+                    vec.insert(pos, index);
+                }
+            };
+
+            insertSorted(behavioursByType[bId.id]);
+            for (BehaviourTypeId parentId : bId.parents) {
+                insertSorted(behavioursByType[parentId]);
             }
         }
 
-        void ReindexAll() {
-            behaviourIndexMap.clear();
-            behavioursByType.clear();
-            for (std::size_t i = 0; i < behaviours.size(); i++) {
-                if (!behaviours[i]) continue;
-                behaviourIndexMap[behaviours[i].get()] = i;
-                behavioursByType[typeid(*behaviours[i])].insert(i);
+        void UnregisterTypeIndex(const BehaviourId& bId, std::size_t index) {
+            auto removeFromBucket = [this, index](BehaviourTypeId typeId) {
+                auto typeIt = behavioursByType.find(typeId);
+                if (typeIt != behavioursByType.end()) {
+                    auto& vec = typeIt->second;
+                    auto pos = std::lower_bound(vec.begin(), vec.end(), index);
+                    if (pos != vec.end() && *pos == index) {
+                        vec.erase(pos);
+                    }
+                    if (vec.empty()) {
+                        behavioursByType.erase(typeIt);
+                    }
+                }
+            };
+
+            removeFromBucket(bId.id);
+            for (BehaviourTypeId parentId : bId.parents) {
+                removeFromBucket(parentId);
             }
-            RebuildMaskBuckets();
+        }
+
+        void RebuildCombinedMask() noexcept {
+            combinedMask = MonoBehaviour::None;
+            for (const auto& b : behaviours) {
+                if (b) {
+                    combinedMask |= b->GetOverriddenMask();
+                }
+            }
+        }
+
+        void RemoveImmediate(MonoBehaviour* behaviour) {
+            if (!behaviour || isDestroyed || behaviours.empty()) return;
+
+            auto it = behaviourIndexMap.find(behaviour);
+            if (it == behaviourIndexMap.end()) return;
+
+            const std::size_t index = it->second;
+
+            if (behaviour->Has(MonoBehaviour::BehaviourDestroy)) {
+                behaviour->OnBehaviourDestroy();
+            }
+            behaviour->SetOwner(nullptr);
+
+            behaviourIndexMap.erase(it);
+            UnregisterTypeIndex(behaviour->GetId(), index);
+
+            behaviours.erase(behaviours.begin() + static_cast<std::ptrdiff_t>(index));
+
+            for (std::size_t i = index; i < behaviours.size(); ++i) {
+                MonoBehaviour* shifted = behaviours[i].get();
+                if (!shifted) continue;
+
+                behaviourIndexMap[shifted] = i;
+                UnregisterTypeIndex(shifted->GetId(), i + 1);
+                RegisterTypeIndex(shifted->GetId(), i);
+            }
+
+            RebuildCombinedMask();
+        }
+
+        void FlushPendingRemoves() {
+            if (pendingRemove.empty() || isDestroyed) return;
+
+            std::vector<MonoBehaviour*> toRemove;
+            toRemove.swap(pendingRemove);
+
+            for (MonoBehaviour* target : toRemove) {
+                RemoveImmediate(target);
+            }
+        }
+
+        bool IsPendingRemoval(MonoBehaviour* behaviour) const noexcept {
+            return std::find(pendingRemove.begin(), pendingRemove.end(), behaviour) != pendingRemove.end();
         }
 
         template<typename T>
@@ -50,19 +121,21 @@ namespace World::Behaviours {
 
             behaviour->SetOwner(owner);
             T* raw = behaviour.get();
+            MonoBehaviour* basePtr = static_cast<MonoBehaviour*>(raw);
 
             const std::size_t index = behaviours.size();
-            behaviourIndexMap[raw] = index;
-            behavioursByType[typeid(T)].insert(index);
-            sortedByMask[behaviour->GetOverriddenMask()].push_back(index);
+            behaviourIndexMap[basePtr] = index;
+
+            RegisterTypeIndex(basePtr->GetId(), index);
+            combinedMask |= basePtr->GetOverriddenMask();
 
             behaviours.push_back(std::move(behaviour));
 
-            if (isAwoken && raw->Has(MonoBehaviour::BehaviourAwake)) {
-                raw->OnBehaviourAwake();
+            if (isAwoken && basePtr->Has(MonoBehaviour::BehaviourAwake)) {
+                basePtr->OnBehaviourAwake();
             }
-            if (isStarted && raw->Has(MonoBehaviour::BehaviourStart)) {
-                raw->OnBehaviourStart();
+            if (isStarted && basePtr->Has(MonoBehaviour::BehaviourStart)) {
+                basePtr->OnBehaviourStart();
             }
 
             return raw;
@@ -70,13 +143,21 @@ namespace World::Behaviours {
 
         template<typename Fn>
         void InvokeForFlag(MonoBehaviour::Flags flag, Fn&& fn) {
-            for (auto& [mask, indices] : sortedByMask) {
-                if ((mask & flag) == 0) continue;
-                for (std::size_t idx : indices) {
-                    if (idx < behaviours.size() && behaviours[idx]) {
-                        fn(*behaviours[idx]);
-                    }
+            if ((combinedMask & flag) == 0) return;
+
+            const bool wasIterating = isIterating;
+            isIterating = true;
+
+            for (std::size_t i = 0; i < behaviours.size(); ++i) {
+                MonoBehaviour* b = behaviours[i].get();
+                if (b && !IsPendingRemoval(b) && b->Has(flag)) {
+                    fn(*b);
                 }
+            }
+
+            isIterating = wasIterating;
+            if (!isIterating) {
+                FlushPendingRemoves();
             }
         }
 
@@ -89,35 +170,43 @@ namespace World::Behaviours {
             return *raw;
         }
 
-        template<typename T>
+        template<typename T = MonoBehaviour>
             requires (std::is_base_of_v<MonoBehaviour, T>)
         T* Take(MonoBehaviour* behaviour) {
             if (!behaviour) return nullptr;
             if (behaviourIndexMap.contains(behaviour)) return static_cast<T*>(behaviour);
 
             std::unique_ptr<MonoBehaviour> owned(behaviour);
-            return static_cast<T*>(AddInternal(std::move(owned)));
+            MonoBehaviour* added = AddInternal(std::move(owned));
+            return static_cast<T*>(added);
         }
 
         template<typename T>
             requires (std::is_base_of_v<MonoBehaviour, T>)
         T* Get() noexcept {
-            auto it = behavioursByType.find(typeid(T));
-            if (it == behavioursByType.end() || it->second.empty()) return nullptr;
-            const std::size_t index = *it->second.begin();
-            return (index < behaviours.size()) ? static_cast<T*>(behaviours[index].get()) : nullptr;
+            constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
+            auto it = behavioursByType.find(targetId);
+            if (it == behavioursByType.end()) return nullptr;
+
+            for (std::size_t index : it->second) {
+                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
+                    return static_cast<T*>(behaviours[index].get());
+                }
+            }
+            return nullptr;
         }
 
         template<typename T>
             requires (std::is_base_of_v<MonoBehaviour, T>)
         std::vector<T*> GetAll() {
             std::vector<T*> result;
-            auto it = behavioursByType.find(typeid(T));
+            constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
+            auto it = behavioursByType.find(targetId);
             if (it == behavioursByType.end()) return result;
 
             result.reserve(it->second.size());
             for (std::size_t index : it->second) {
-                if (index < behaviours.size() && behaviours[index]) {
+                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
                     result.push_back(static_cast<T*>(behaviours[index].get()));
                 }
             }
@@ -127,47 +216,30 @@ namespace World::Behaviours {
         template<typename T>
             requires (std::is_base_of_v<MonoBehaviour, T>)
         bool Has() const {
-            auto it = behavioursByType.find(typeid(T));
-            return it != behavioursByType.end() && !it->second.empty();
+            constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
+            auto it = behavioursByType.find(targetId);
+            if (it == behavioursByType.end()) return false;
+
+            for (std::size_t index : it->second) {
+                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         void Remove(MonoBehaviour* behaviour) {
             if (!behaviour || isDestroyed || behaviours.empty()) return;
+            if (!behaviourIndexMap.contains(behaviour)) return;
 
-            auto it = behaviourIndexMap.find(behaviour);
-            if (it == behaviourIndexMap.end()) return;
-
-            const std::size_t index = it->second;
-            const std::size_t lastIndex = behaviours.size() - 1;
-
-            if (behaviour->Has(MonoBehaviour::BehaviourDestroy)) {
-                behaviour->OnBehaviourDestroy();
-            }
-            behaviour->SetOwner(nullptr);
-
-            behaviourIndexMap.erase(it);
-
-            auto typeIt = behavioursByType.find(typeid(*behaviour));
-            if (typeIt != behavioursByType.end()) {
-                typeIt->second.erase(index);
-                if (typeIt->second.empty()) behavioursByType.erase(typeIt);
+            if (isIterating) {
+                if (!IsPendingRemoval(behaviour)) {
+                    pendingRemove.push_back(behaviour);
+                }
+                return;
             }
 
-            if (index != lastIndex) {
-                std::swap(behaviours[index], behaviours.back());
-
-                MonoBehaviour* moved = behaviours[index].get();
-                behaviourIndexMap[moved] = index;
-
-                std::type_index movedType = typeid(*moved);
-                auto& set = behavioursByType[movedType];
-                set.erase(lastIndex);
-                set.insert(index);
-            }
-
-            behaviours.pop_back();
-
-            RebuildMaskBuckets();
+            RemoveImmediate(behaviour);
         }
 
         template<typename T>
@@ -206,12 +278,14 @@ namespace World::Behaviours {
         }
 
         void UpdateBehaviours() {
-            InvokeForFlag(MonoBehaviour::BehaviourUpdate, [](MonoBehaviour& b) { b.OnBehaviourStart(); });
+            InvokeForFlag(MonoBehaviour::BehaviourUpdate, [](MonoBehaviour& b) { b.OnBehaviourUpdate(); });
         }
 
         void DestroyBehaviours() {
             if (isDestroyed) return;
-            for (auto it = behaviours.rbegin(); it != behaviours.rend(); it++) {
+            pendingRemove.clear();
+
+            for (auto it = behaviours.rbegin(); it != behaviours.rend(); ++it) {
                 if (*it && (*it)->Has(MonoBehaviour::BehaviourDestroy)) {
                     (*it)->OnBehaviourDestroy();
                 }
@@ -220,7 +294,7 @@ namespace World::Behaviours {
             behaviours.clear();
             behaviourIndexMap.clear();
             behavioursByType.clear();
-            sortedByMask.clear();
+            combinedMask = MonoBehaviour::None;
             isDestroyed = true;
         }
 
@@ -228,7 +302,38 @@ namespace World::Behaviours {
             std::vector<MonoBehaviour*> result;
             result.reserve(behaviours.size());
             for (auto& b : behaviours) {
-                if (b) result.push_back(b.get());
+                if (b && !IsPendingRemoval(b.get())) result.push_back(b.get());
+            }
+            return result;
+        }
+
+        template<typename T>
+            requires (std::is_base_of_v<MonoBehaviour, T>)
+        std::vector<T*> GetAllOfType() const {
+            std::vector<T*> result;
+            constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
+            auto it = behavioursByType.find(targetId);
+            if (it == behavioursByType.end()) return result;
+
+            result.reserve(it->second.size());
+            for (std::size_t index : it->second) {
+                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
+                    result.push_back(static_cast<T*>(behaviours[index].get()));
+                }
+            }
+            return result;
+        }
+
+        std::vector<MonoBehaviour*> GetAllOfType(BehaviourTypeId targetId) const {
+            std::vector<MonoBehaviour*> result;
+            auto it = behavioursByType.find(targetId);
+            if (it == behavioursByType.end()) return result;
+
+            result.reserve(it->second.size());
+            for (std::size_t index : it->second) {
+                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
+                    result.push_back(behaviours[index].get());
+                }
             }
             return result;
         }

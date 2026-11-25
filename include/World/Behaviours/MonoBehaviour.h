@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Models/ObjectModel.h"
+#include "World/Behaviours/BehaviourTraits.h"
 
 namespace World::Objects {
     class Object;
@@ -21,6 +22,7 @@ namespace World::Behaviours {
         Objects::Object* owner;
 
     protected:
+        BehaviourId id{};
         std::uint32_t overridden = None;
 
     public:
@@ -36,31 +38,46 @@ namespace World::Behaviours {
 
         bool Has(Flags f) const { return (overridden & f) != 0; }
         std::uint32_t GetOverriddenMask() const { return overridden; }
+        BehaviourId GetId() const noexcept { return id; }
     };
 
-    template<typename Derived>
-    class MonoBehaviourT : public MonoBehaviour {
+    template<typename Derived, typename Base = MonoBehaviour>
+    class MonoBehaviourT : public Base {
+        static_assert(std::is_base_of_v<MonoBehaviour, Base>, "Base must derive from MonoBehaviour");
+        
     protected:
         MonoBehaviourT() {
             if constexpr (!std::is_same_v<
-                    decltype(&Derived::OnBehaviourAwake),
-                    decltype(&MonoBehaviour::OnBehaviourAwake)>) {
-                overridden |= BehaviourAwake;
+                decltype(&Derived::OnBehaviourAwake),
+                decltype(&MonoBehaviour::OnBehaviourAwake)>) {
+                this->overridden |= MonoBehaviour::BehaviourAwake;
             }
             if constexpr (!std::is_same_v<
                     decltype(&Derived::OnBehaviourStart),
                     decltype(&MonoBehaviour::OnBehaviourStart)>) {
-                overridden |= BehaviourStart;
+                this->overridden |= MonoBehaviour::BehaviourStart;
             }
             if constexpr (!std::is_same_v<
-                    decltype(&Derived::OnBehaviourUpdate),
-                    decltype(&MonoBehaviour::OnBehaviourUpdate)>) {
-                overridden |= BehaviourUpdate;
+                decltype(&Derived::OnBehaviourUpdate),
+                decltype(&MonoBehaviour::OnBehaviourUpdate)>) {
+                this->overridden |= MonoBehaviour::BehaviourUpdate;
             }
             if constexpr (!std::is_same_v<
-                    decltype(&Derived::OnBehaviourDestroy),
-                    decltype(&MonoBehaviour::OnBehaviourDestroy)>) {
-                overridden |= BehaviourDestroy;
+                decltype(&Derived::OnBehaviourDestroy),
+                decltype(&MonoBehaviour::OnBehaviourDestroy)>) {
+                this->overridden |= MonoBehaviour::BehaviourDestroy;
+            }
+
+            this->id = StaticBehaviourId();
+        }
+    
+    public:
+        static constexpr BehaviourId StaticBehaviourId() noexcept {
+            if constexpr (std::is_same_v<Base, MonoBehaviour>) {
+                return Detail::BehaviourStorage<Derived>::Get();
+            }
+            else {
+                return Detail::BehaviourStorage<Derived, Base>::Get();
             }
         }
     };

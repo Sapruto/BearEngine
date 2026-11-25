@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <concepts>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -24,6 +25,9 @@ namespace World::Behaviours {
             }
             return false;
         }
+
+        template<typename T>
+        constexpr bool IsA() const noexcept;
 
         constexpr bool operator==(const BehaviourId& other) const noexcept {
             return id == other.id;
@@ -61,18 +65,16 @@ namespace World::Behaviours {
             { T::StaticBehaviourId() } -> std::same_as<BehaviourId>;
         };
 
-        template<typename Parent>
-        constexpr size_t GetParentChainSize() noexcept {
-            if constexpr (HasStaticBehaviourId<Parent>) {
-                return Parent::StaticBehaviourId().parents.size() + 1;
-            } else {
-                return 1;
-            }
-        }
-
         template<typename... Parents>
         constexpr size_t CountAncestors() noexcept {
-            return (0 + ... + GetParentChainSize<Parents>());
+            auto countOne = []<typename P>() -> size_t {
+                if constexpr (HasStaticBehaviourId<P>) {
+                    return P::StaticBehaviourId().parents.size() + 1;
+                } else {
+                    return 1;
+                }
+            };
+            return (0 + ... + countOne.template operator()<Parents>());
         }
 
         template<typename... Parents>
@@ -88,7 +90,8 @@ namespace World::Behaviours {
                         result[index++] = ancestor;
                     }
                     result[index++] = pId.id;
-                } else {
+                }
+                else {
                     result[index++] = TypeHash<P>();
                 }
             };
@@ -96,27 +99,31 @@ namespace World::Behaviours {
             (appendParent.template operator()<Parents>(), ...);
             return result;
         }
+
+        template<typename Derived, typename... Parents>
+        struct BehaviourStorage {
+            static constexpr auto s_parents = BuildParentsArray<Parents...>();
+            static constexpr BehaviourTypeId s_id = TypeHash<Derived>();
+
+            static constexpr BehaviourId Get() noexcept {
+                return BehaviourId{ s_id, s_parents };
+            }
+        };
     }
 
-    template<typename Self, typename... Parents>
-    struct Behaviour : public Parents... {
-    private:
-        static constexpr auto s_parentsArray = Detail::BuildParentsArray<Parents...>();
-        static constexpr BehaviourTypeId s_selfId = Detail::TypeHash<Self>();
-
-    public:
-        static constexpr BehaviourId StaticBehaviourId() noexcept {
-            return BehaviourId{ s_selfId, s_parentsArray };
-        }
-    };
-
     template<typename T>
-    constexpr BehaviourId GetModelTypeId() noexcept {
+    constexpr BehaviourId BehaviourType() noexcept {
         using CleanT = std::remove_cvref_t<T>;
         if constexpr (Detail::HasStaticBehaviourId<CleanT>) {
             return CleanT::StaticBehaviourId();
-        } else {
+        }
+        else {
             return BehaviourId{ Detail::TypeHash<CleanT>(), {} };
         }
+    }
+
+    template<typename T>
+    constexpr bool BehaviourId::IsA() const noexcept {
+        return IsA(BehaviourType<T>().id);
     }
 }
