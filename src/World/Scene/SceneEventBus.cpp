@@ -6,37 +6,39 @@
 
 #include <algorithm>
 
+using namespace World::Scene;
+
 void SceneEventBus::SetOwner(Scene* scene) { owner = scene; }
 Scene* SceneEventBus::GetOwner() const { return owner; }
 
-void SceneEventBus::OnSceneStart() {
+void SceneEventBus::OnStartScene() {
     for (auto* e : onStart) {
-        e->OnSceneStart();
+        e->OnStartScene();
     }
 }
 
-void SceneEventBus::OnSceneUpdate() {
+void SceneEventBus::OnUpdateScene() {
     for (auto* e : onUpdate) {
-        if (e->IsEnabled()) e->OnSceneUpdate();
+        if (e->IsEnabled()) e->OnUpdateScene();
     }
 }
 
-void SceneEventBus::OnSceneDestroy() {
+void SceneEventBus::OnDestroyScene() {
     for (auto* e : onDestroy) {
-        e->OnSceneDestroy();
+        e->OnDestroyScene();
     }
     sceneEvents.clear();
     RebuildIndices();
 }
 
-void SceneEventBus::OnAddObject(Object* gameObject) {
+void SceneEventBus::OnAddObject(Objects::Object* gameObject) {
     if (!gameObject) return;
     for (auto* e : onAddObject) {
         if (e->IsEnabled()) e->OnAddObject(gameObject);
     }
 }
 
-void SceneEventBus::OnRemoveObject(Object* gameObject) {
+void SceneEventBus::OnRemoveObject(Objects::Object* gameObject) {
     if (!gameObject) return;
     for (auto* e : onRemoveObject) {
         if (e->IsEnabled()) e->OnRemoveObject(gameObject);

@@ -1,34 +1,32 @@
 #pragma once
 
-#include "ObjectFinder.h"
-#include "ComponentCatalog.h"
-
+#include "SceneEventBus.h"
 #include "../Objects/Object.h"
+#include "../Objects/ObjectStorage.h"
 #include "../Hierarchy/HierarchySystem.h"
-#include "World/Models/ModelStorages.h"
-
-#include <memory>
-#include <vector>
-#include <string>
-
-class Component;
+#include "../Models/ModelStorages.h"
 
 namespace World::Scene {
     class Scene {
     private:
-        Models::SceneModelStorage modelStorage;
+        Models::SceneModelStorage sceneModelStorage;
         HierarchySystem hierarchySystem;
+        SceneEventBus eventBus;
 
-        
+        Objects::ObjectStorage objects;
+
+        void OnObjectModelEvent(Objects::Object* object, Models::IObjectModel* model, Objects::ModelEvent event);
+        void OnObjectEvent(Objects::Object* object, Objects::ObjectEvent event);
 
     public:
-        Scene() = default;
+        Scene();
 
         void AwakeScene();
         void StartScene();
         void UpdateScene();
         void DestroyScene();
 
-        Models::SceneModelStorage& GetModelStoraget() { return modelStorage; }
+        Models::SceneModelStorage& GetModelStorage() { return sceneModelStorage; }
+        SceneEventBus& GetEventBus() { return eventBus; }
     };
 }

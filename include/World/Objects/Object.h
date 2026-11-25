@@ -1,19 +1,29 @@
 #pragma once
 
 #include "../Models/ModelStorages.h"
+#include "../Models/ObjectModel.h"
 #include "../Models/ModelTraits.h"
+#include "../Signal.h"
 
 namespace World::Scene {
     class Scene;
 }
 
 namespace World::Objects {
+    enum class ModelEvent {
+        ADD_MODEL,
+        REMOVE_MODEL
+    };
+
     class Object {
-        friend class ObjectStorage;
+    public:
+        using ModelActionSignal = Signals::SingleSignal<Object*, Models::IObjectModel*, ModelEvent>;
 
     private:
         std::size_t storageIndex = 0;
         Models::ObjectModelStorage modelStorage;
+
+        ModelActionSignal signal;
 
     public:
         Object() = default;
@@ -25,8 +35,12 @@ namespace World::Objects {
                 return nullptr;
             }
 
+
             ModelT* model = modelStorage.Get<ModelT>();
+            
             model->OnAttach(this);
+
+            signal.Emit(this, model, ModelEvent::ADD_MODEL);
 
             return model;
         }
@@ -51,8 +65,16 @@ namespace World::Objects {
             ModelT* model = modelStorage.Get<ModelT>();
             if (!model) return false;
 
+            signal.Emit(this, model, ModelEvent::REMOVE_MODEL);
+
             model->OnDetach();
+
             return modelStorage.Remove<ModelT>();
         }
+
+        ModelActionSignal& GetSignal() { return signal; }
+
+        void SetStorageIndex(std::size_t storageIndex_) { storageIndex = storageIndex_; }
+        std::size_t GetStorageIndex() { return storageIndex; }
     };
 }

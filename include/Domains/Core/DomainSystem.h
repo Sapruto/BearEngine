@@ -12,7 +12,7 @@ namespace Domains {
         virtual void EndFrameDomain() {}
         virtual void DestroyDomain() {}
 
-        virtual void AddByObject(Object* gameObject) = 0;
-        virtual void RemoveByObject(Object* gameObject) = 0;
+        virtual void AddByObject(World::Objects::Object* gameObject) = 0;
+        virtual void RemoveByObject(World::Objects::Object* gameObject) = 0;
     };
 }
