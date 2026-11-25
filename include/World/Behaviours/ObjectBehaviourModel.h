@@ -193,23 +193,23 @@ namespace World::Behaviours {
             owner = nullptr;
         }
 
-        void Awake() {
+        void AwakeBehaviours() {
             if (isAwoken) return;
             isAwoken = true;
             InvokeForFlag(MonoBehaviour::BehaviourAwake, [](MonoBehaviour& b) { b.OnBehaviourAwake(); });
         }
 
-        void Start() {
+        void StartBehaviours() {
             if (isStarted) return;
             isStarted = true;
             InvokeForFlag(MonoBehaviour::BehaviourStart, [](MonoBehaviour& b) { b.OnBehaviourStart(); });
         }
 
-        void Update() {
+        void UpdateBehaviours() {
             InvokeForFlag(MonoBehaviour::BehaviourUpdate, [](MonoBehaviour& b) { b.OnBehaviourStart(); });
         }
 
-        void Destroy() {
+        void DestroyBehaviours() {
             if (isDestroyed) return;
             for (auto it = behaviours.rbegin(); it != behaviours.rend(); it++) {
                 if (*it && (*it)->Has(MonoBehaviour::BehaviourDestroy)) {

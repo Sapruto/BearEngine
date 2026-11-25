@@ -3,8 +3,13 @@
 #include <cstdint>
 #include <type_traits>
 
-class Scene;
-class Object;
+namespace World::Scene {
+    class Scene;
+}
+
+namespace World::Objects {
+    class Object;
+}
 
 class SceneEvent {
 public:

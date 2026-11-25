@@ -18,11 +18,13 @@ namespace World::Models {
 
     template<typename BaseClass>
     class StorageT {
+    public:
         struct Entry {
             ModelTypeId id = 0;
             std::unique_ptr<BaseClass> ptr;
         };
 
+    private:
         std::vector<Entry> items;
 
         Entry* Find(ModelTypeId id) noexcept {
@@ -39,7 +41,7 @@ namespace World::Models {
 
     public:
         template<typename Derived, typename... Args>
-            requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
+            requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         bool Emplace(Args&&... args) {
             const ModelTypeId id = static_cast<ModelTypeId>(Derived::StaticTypeId());
 
@@ -57,7 +59,7 @@ namespace World::Models {
         }
 
         template<typename Derived>
-            requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
+            requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         Derived* Get() noexcept {
             const ModelTypeId id = static_cast<ModelTypeId>(Derived::StaticTypeId());
             if (Entry* e = Find(id)) return static_cast<Derived*>(e->ptr.get());
@@ -65,11 +67,15 @@ namespace World::Models {
         }
 
         template<typename Derived>
-            requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
+            requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         const Derived* Get() const noexcept {
             constexpr ModelTypeId id = Derived::StaticTypeId();
             if (const Entry* e = Find(id)) return static_cast<const Derived*>(e->ptr.get());
             return nullptr;
+        }
+
+        const std::vector<Entry>& GetModels() {
+            return items;
         }
 
         BaseClass* GetById(ModelTypeId id) noexcept {
@@ -78,7 +84,7 @@ namespace World::Models {
         }
 
         template<typename Derived>
-            requires std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>
+            requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         bool Remove() {
             constexpr ModelTypeId id = Derived::StaticTypeId();
             return RemoveById(id);

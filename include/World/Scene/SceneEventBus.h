@@ -6,9 +6,6 @@
 #include <vector>
 #include <cstdint>
 
-class Scene;
-class Object;
-
 class SceneEventBus {
 private:
     std::vector<std::unique_ptr<SceneEvent>> sceneEvents;

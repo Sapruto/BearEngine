@@ -2,6 +2,7 @@
 
 #include "ModelTraits.h"
 #include "ModelsFwd.h"
+#include "ObjectModel.h"
 #include <cassert>
 
 namespace World::Models {
@@ -9,12 +10,12 @@ namespace World::Models {
 
     class ISceneModel : public IModelTypable {
     public:
-        virtual ~ISceneModel() = default;
+        virtual ~ISceneModel();
 
-        virtual void Awake() {}
-        virtual void Start() {}
-        virtual void Update() {}
-        virtual void Destroy() {}
+        virtual void OnAwakeScene() {}
+        virtual void OnStartScene() {}
+        virtual void OnUpdateScene() {}
+        virtual void OnDestroyScene() {}
 
         virtual void RegisterObject(IObjectModel* model) = 0;
         virtual void UnregisterObject(IObjectModel* model) = 0;
@@ -25,19 +26,21 @@ namespace World::Models {
         static_assert(IsObjectModel<TObjectModel>,
                         "TObjectModel must derive from IObjectModel");
     protected:
-        virtual void OnRegister(TObjectModel& model) = 0;
-        virtual void OnUnregister(TObjectModel& model) = 0;
+        virtual void OnRegister([[maybe_unused]] TObjectModel& model) {}
+        virtual void OnUnregister([[maybe_unused]] TObjectModel& model) {}
 
     public:
         using ObjectModelType = TObjectModel;
 
         void RegisterObject(IObjectModel* model) final {
             assert(model != nullptr);
+            assert(model->GetTypeId() == TObjectModel::StaticTypeId() && "Wrong object model type for this scene model");
             OnRegister(*static_cast<TObjectModel*>(model));
         }
 
         void UnregisterObject(IObjectModel* model) final {
             assert(model != nullptr);
+            assert(model->GetTypeId() == TObjectModel::StaticTypeId() && "Wrong object model type for this scene model");
             OnUnregister(*static_cast<TObjectModel*>(model));
         }
     };

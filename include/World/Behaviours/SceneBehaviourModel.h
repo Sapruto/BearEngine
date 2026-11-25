@@ -37,21 +37,21 @@ namespace World::Behaviours {
         }
 
     public:
-        void Awake() override {
-            InvokeAll([](ObjectBehaviourModel& b) { b.Awake(); });
+        void OnAwakeScene() override {
+            InvokeAll([](ObjectBehaviourModel& b) { b.AwakeBehaviours(); });
         }
 
-        void Start() override {
-            InvokeAll([](ObjectBehaviourModel& b) { b.Start(); });
+        void OnStartScene() override {
+            InvokeAll([](ObjectBehaviourModel& b) { b.StartBehaviours(); });
         }
 
-        void Update() override {
-            InvokeAll([](ObjectBehaviourModel& b) { b.Update(); });
+        void OnUpdateScene() override {
+            InvokeAll([](ObjectBehaviourModel& b) { b.UpdateBehaviours(); });
         }
 
-        void Destroy() override {
+        void OnDestroyScene() override {
             for (auto it = behaviours.rbegin(); it != behaviours.rend(); ++it) {
-                if (*it) (*it)->Destroy();
+                if (*it) (*it)->DestroyBehaviours();
             }
             behaviours.clear();
         }
