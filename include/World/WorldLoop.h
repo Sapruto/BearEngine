@@ -13,7 +13,7 @@
 namespace World {
     class WorldLoop {
     private:
-        std::unique_ptr<Application> application;
+        std::unique_ptr<Systems::Application> application;
         std::unique_ptr<Domains::DomainRoot> domainRoot;
         std::unique_ptr<Scene::Theater> theater;
 
@@ -31,7 +31,7 @@ namespace World {
         : domainRoot(std::make_unique<Domains::DomainRoot>()),
         theater(std::make_unique<Scene::Theater>())
         {
-            application = ApplicationFabric::Create();
+            application = Systems::ApplicationFabric::Create();
             theater->SetDomainRoot(domainRoot.get());
         }
 
@@ -41,8 +41,6 @@ namespace World {
             application->StartSystems();
 
             currentScene->AwakeScene();
-
-            domainRoot->InitializeDomains();
 
             domainRoot->StartDomains();
 
@@ -78,7 +76,7 @@ namespace World {
             application->DestroySystems();
         }
 
-        Application* GetApplication() const { return application.get(); }
+        Systems::Application* GetApplication() const { return application.get(); }
         Domains::DomainRoot* GetDomainRoot() const { return domainRoot.get(); }
         Scene::Theater* GetTheater() const { return theater.get(); }
     };

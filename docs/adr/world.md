@@ -4,9 +4,9 @@
 
 ---
 
-## 1. Структура верхнего уровня (`World`)
+## 1. Структура верхнего уровня (`WorldLoop`)
 
-`World` инкапсулирует все сущности, необходимые для существования игры, и предоставляет верхнеуровневое API управления (`StartWorld`, `UpdateWorld`, `DestroyWorld`).
+`WorldLoop` инкапсулирует все сущности, необходимые для существования игры, и предоставляет верхнеуровневое API управления (`InitializeWorld`, `RunWorld`, `QuitWorld`).
 
 В состав `World` входят три главных подсистемы:
 * **`Application`** — низкоуровневые системные сервисы (время, управление ресурсами, ввод и т. д.).
@@ -19,20 +19,19 @@
 
 `World` строго детерминирует порядок инициализации, обновления и уничтожения всех подсистем и активной сцены.
 
-### Инициализация (`StartWorld`)
+### Инициализация (`InitializeWorld`)
 1. `application->StartSystems()` — запуск системных сервисов.
 2. `currentScene->AwakeScene()` — первичная инициализация объектов активной сцены.
-3. `domainRoot->InitializeDomains()` — инициализация доменов.
-4. `domainRoot->StartDomains()` — запуск логики доменов.
-5. `currentScene->StartScene()` — финальный старт объектов сцены перед первым кадром.
+3. `domainRoot->StartDomains()` — запуск логики доменов.
+4. `currentScene->StartScene()` — финальный старт объектов сцены перед первым кадром.
 
-### Игровой цикл (`UpdateWorld`)
+### Игровой цикл (`RunWorld`)
 1. **Проверка смены сцены:** Если `theater->IsChangedScene()` возвращает `true`, мир фиксирует переход (`WorldSeeYouChange()`), получает новую сцену и последовательно вызывает для неё `AwakeScene()` и `StartScene()`.
 2. **Начало кадра:** `application->BeginFrameSystems()` $\rightarrow$ `domainRoot->BeginFrameDomains()`.
 3. **Обновление сцены:** `currentScene->UpdateScene()`.
 4. **Завершение кадра:** `domainRoot->EndFrameDomains()` $\rightarrow$ `application->EndFrameSystems()`.
 
-### Завершение работы (`DestroyWorld`)
+### Завершение работы (`QuitWorld`)
 1. `currentScene->DestroyScene()` — очистка объектов активной сцены.
 2. `domainRoot->DestroyDomains()` — остановка и очистка доменов.
 3. `application->DestroySystems()` — освобождение системных ресурсов.
@@ -64,7 +63,7 @@
 ### 1. `Data/` (ECS-подобный подход)
 Модель, ориентированная на работу с чистыми данными и идентификаторами (`DataTag`, `DataContainer`).
 * **`DataPool<T>`:** Типизированное хранилище компонентов данных.
-* **Рекомендация по использованию:** Вместо ручного обхода объектов в `World` или `Scene` следует создавать системы в `DomainRoot`, наследуя их от `DataPool<T>` с нужным типом данных.
+* **Рекомендация по использованию:** Вместо ручного обхода объектов в `WorldLoop` или `Scene` следует создавать системы в `DomainRoot`, наследуя их от `DataPool<T>` с нужным типом данных.
 
 ### 2. `Behaviours/` (Unity-like подход)
 Классическая объектно-ориентированная модель с методами жизненного цикла (`Awake`, `Start`, `Update`, `Destroy`), реализованная через связку `ObjectBehaviourModel` и `SceneBehaviourModel`.

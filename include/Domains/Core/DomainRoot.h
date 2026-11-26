@@ -10,7 +10,6 @@ namespace Domains {
     class DomainRoot {
     private:
         std::vector<std::unique_ptr<IDomainSystem>> domainSystems;
-        std::vector<Systems::HasRequired*> requirers;
 
     public:
         DomainRoot() = default;
@@ -23,15 +22,6 @@ namespace Domains {
             T* raw = domainSystem.get();
             domainSystems.push_back(std::move(domainSystem));
             return raw;
-        }
-
-        void InitializeDomains() {
-            requirers.reserve(domainSystems.size());
-            for (const auto& domain : domainSystems) {
-                if (auto* req = dynamic_cast<Systems::HasRequired*>(domain.get())) {
-                    requirers.push_back(req);
-                }
-            }
         }
 
         void StartDomains() {
@@ -59,6 +49,5 @@ namespace Domains {
         }
 
         const std::vector<std::unique_ptr<IDomainSystem>>& GetAllDomains() const { return domainSystems; }
-        const std::vector<Systems::HasRequired*>& GetDomainsWithRequirers() const { return requirers; }
     };
 }
