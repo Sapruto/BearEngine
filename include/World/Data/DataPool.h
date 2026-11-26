@@ -44,15 +44,10 @@ namespace World::Data {
         std::vector<GenOrIndex> freeIndices;
 
     public:
-        struct AddDataResult {
-            DataId id = DataId(InvalidDataId);
-            DataT* dataT = nullptr;
-        };
-
         DataPool() = default;
         ~DataPool() = default;
 
-        AddDataResult AddDataAndGet(DataT data) {
+        DataId AddData(DataT data) {
             GenOrIndex slotIndex = 0;
 
             if (!freeIndices.empty()) {
@@ -72,14 +67,7 @@ namespace World::Data {
             slot.denseIndex = denseIdx;
             slot.isAlive = true;
 
-            return AddDataResult{
-                .id = MakeDataId(slotIndex, slot.generation),
-                .dataT = &allData[denseIdx]
-            };
-        }
-
-        DataId AddData(DataT data) {
-            return AddDataAndGet(std::move(data)).id;
+            return MakeDataId(slotIndex, slot.generation);
         }
 
         bool RemoveData(DataId id) override {

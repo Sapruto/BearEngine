@@ -11,6 +11,12 @@ using namespace World::Scene;
 void SceneEventBus::SetOwner(Scene* scene) { owner = scene; }
 Scene* SceneEventBus::GetOwner() const { return owner; }
 
+void SceneEventBus::OnAwakeScene() {
+    for (auto* e : onStart) {
+        e->OnAwakeScene();
+    }
+}
+
 void SceneEventBus::OnStartScene() {
     for (auto* e : onStart) {
         e->OnStartScene();

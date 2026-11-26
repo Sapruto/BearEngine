@@ -10,7 +10,7 @@ namespace World::Models {
 
     class ISceneModel : public IModelTypable {
     public:
-        virtual ~ISceneModel();
+        virtual ~ISceneModel() = default;
 
         virtual void OnAwakeScene() {}
         virtual void OnStartScene() {}

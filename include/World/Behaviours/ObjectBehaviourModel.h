@@ -6,9 +6,11 @@
 #include <algorithm>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace World::Behaviours {
+    //TODO добавить некоторый лист в котором будет определятся порядок выполнения всех MonoBehaviour пока детерменизма НЕТУ для ускорения Remove в несколько сотен раз.
     class ObjectBehaviourModel : public Models::ObjectModelT<ObjectBehaviourModel> {
     private:
         Objects::Object* owner = nullptr;
@@ -16,7 +18,7 @@ namespace World::Behaviours {
         std::vector<std::unique_ptr<MonoBehaviour>> behaviours;
 
         std::unordered_map<MonoBehaviour*, std::size_t> behaviourIndexMap;
-        std::unordered_map<BehaviourTypeId, std::vector<std::size_t>> behavioursByType;
+        std::unordered_map<BehaviourTypeId, std::unordered_set<std::size_t>> behavioursByType;
         std::vector<MonoBehaviour*> pendingRemove;
 
         std::uint32_t combinedMask = MonoBehaviour::None;
@@ -26,17 +28,12 @@ namespace World::Behaviours {
         bool isDestroyed = false;
         bool isIterating = false;
 
-        void RegisterTypeIndex(const BehaviourId& bId, std::size_t index) {
-            auto insertSorted = [index](std::vector<std::size_t>& vec) {
-                auto pos = std::lower_bound(vec.begin(), vec.end(), index);
-                if (pos == vec.end() || *pos != index) {
-                    vec.insert(pos, index);
-                }
-            };
+        bool isDirtyMask = false;
 
-            insertSorted(behavioursByType[bId.id]);
+        void RegisterTypeIndex(const BehaviourId& bId, std::size_t index) {
+            behavioursByType[bId.id].insert(index);
             for (BehaviourTypeId parentId : bId.parents) {
-                insertSorted(behavioursByType[parentId]);
+                behavioursByType[parentId].insert(index);
             }
         }
 
@@ -44,12 +41,8 @@ namespace World::Behaviours {
             auto removeFromBucket = [this, index](BehaviourTypeId typeId) {
                 auto typeIt = behavioursByType.find(typeId);
                 if (typeIt != behavioursByType.end()) {
-                    auto& vec = typeIt->second;
-                    auto pos = std::lower_bound(vec.begin(), vec.end(), index);
-                    if (pos != vec.end() && *pos == index) {
-                        vec.erase(pos);
-                    }
-                    if (vec.empty()) {
+                    typeIt->second.erase(index);
+                    if (typeIt->second.empty()) {
                         behavioursByType.erase(typeIt);
                     }
                 }
@@ -62,12 +55,14 @@ namespace World::Behaviours {
         }
 
         void RebuildCombinedMask() noexcept {
+            if (!isDirtyMask) return;
             combinedMask = MonoBehaviour::None;
             for (const auto& b : behaviours) {
                 if (b) {
                     combinedMask |= b->GetOverriddenMask();
                 }
             }
+            isDirtyMask = false;
         }
 
         void RemoveImmediate(MonoBehaviour* behaviour) {
@@ -77,6 +72,7 @@ namespace World::Behaviours {
             if (it == behaviourIndexMap.end()) return;
 
             const std::size_t index = it->second;
+            const std::size_t lastIndex = behaviours.size() - 1;
 
             if (behaviour->Has(MonoBehaviour::BehaviourDestroy)) {
                 behaviour->OnBehaviourDestroy();
@@ -86,18 +82,16 @@ namespace World::Behaviours {
             behaviourIndexMap.erase(it);
             UnregisterTypeIndex(behaviour->GetId(), index);
 
-            behaviours.erase(behaviours.begin() + static_cast<std::ptrdiff_t>(index));
-
-            for (std::size_t i = index; i < behaviours.size(); ++i) {
-                MonoBehaviour* shifted = behaviours[i].get();
-                if (!shifted) continue;
-
-                behaviourIndexMap[shifted] = i;
-                UnregisterTypeIndex(shifted->GetId(), i + 1);
-                RegisterTypeIndex(shifted->GetId(), i);
+            if (index != lastIndex) {
+                behaviours[index] = std::move(behaviours[lastIndex]);
+                MonoBehaviour* moved = behaviours[index].get();
+                behaviourIndexMap[moved] = index;
+                UnregisterTypeIndex(moved->GetId(), lastIndex);
+                RegisterTypeIndex(moved->GetId(), index);
             }
+            behaviours.pop_back();
 
-            RebuildCombinedMask();
+            isDirtyMask = true;
         }
 
         void FlushPendingRemoves() {
@@ -143,12 +137,13 @@ namespace World::Behaviours {
 
         template<typename Fn>
         void InvokeForFlag(MonoBehaviour::Flags flag, Fn&& fn) {
+            RebuildCombinedMask();
             if ((combinedMask & flag) == 0) return;
 
             const bool wasIterating = isIterating;
             isIterating = true;
 
-            for (std::size_t i = 0; i < behaviours.size(); ++i) {
+            for (std::size_t i = 0; i < behaviours.size(); i++) {
                 MonoBehaviour* b = behaviours[i].get();
                 if (b && !IsPendingRemoval(b) && b->Has(flag)) {
                     fn(*b);
@@ -162,6 +157,13 @@ namespace World::Behaviours {
         }
 
     public:
+        ObjectBehaviourModel() = default;
+        ~ObjectBehaviourModel() {
+            if (!isDestroyed) {
+                DestroyBehaviours();
+            }
+        }
+
         template<typename T, typename... Args>
             requires (std::is_base_of_v<MonoBehaviour, T>)
         T& Add(Args&&... args) {
@@ -291,7 +293,7 @@ namespace World::Behaviours {
             if (isDestroyed) return;
             pendingRemove.clear();
 
-            for (auto it = behaviours.rbegin(); it != behaviours.rend(); ++it) {
+            for (auto it = behaviours.rbegin(); it != behaviours.rend(); it++) {
                 if (*it && (*it)->Has(MonoBehaviour::BehaviourDestroy)) {
                     (*it)->OnBehaviourDestroy();
                 }

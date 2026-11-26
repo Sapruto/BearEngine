@@ -76,14 +76,6 @@ namespace World::Data {
         }
 
         template<PoolData DataT>
-        typename DataPool<DataT>::AddDataResult AddDataAndGet(DataT data) {
-            auto* pool = GetPoolWithType<DataT>();
-            if (!pool) return {};
-
-            return pool->AddDataAndGet(std::move(data));
-        }
-
-        template<PoolData DataT>
         bool RemoveData(DataId dataId) {
             auto* pool = GetPoolWithType<DataT>();
             if (!pool) return false;

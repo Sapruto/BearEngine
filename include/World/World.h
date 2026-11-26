@@ -11,7 +11,7 @@
 #include <memory>
 
 namespace World {
-    class World {
+    class Runtime {
     private:
         std::unique_ptr<Application> application;
         std::unique_ptr<Domains::DomainRoot> domainRoot;
@@ -27,7 +27,7 @@ namespace World {
         }
 
     public:
-        World()
+        Runtime()
         : domainRoot(std::make_unique<Domains::DomainRoot>()),
         theater(std::make_unique<Scene::Theater>())
         {

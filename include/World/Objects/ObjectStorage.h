@@ -58,7 +58,8 @@ namespace World::Objects {
                 index = freeIndices.back();
                 freeIndices.pop_back();
                 objects[index] = std::move(newObj);
-            } else {
+            }
+            else {
                 index = objects.size();
                 objects.push_back(std::move(newObj));
             }

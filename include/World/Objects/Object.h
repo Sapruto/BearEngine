@@ -27,7 +27,7 @@ namespace World::Objects {
 
     public:
         Object() = default;
-        ~Object();
+        ~Object() = default;
 
         template<Models::IsObjectModel ModelT, typename... Args>
         ModelT* AddModel(Args&&... args) {
