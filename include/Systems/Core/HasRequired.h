@@ -20,7 +20,15 @@ namespace Systems {
 
         template<NamedSystemType T>
             requires (std::same_as<T, Deps> || ...)
-        T* GetRequired() const {
+        [[nodiscard]] T& GetRequired() const noexcept {
+            T* ptr = std::get<T*>(dependencies);
+            assert(ptr != nullptr && "System is null or already destroyed!");
+            return *ptr;
+        }
+
+        template<NamedSystemType T>
+            requires (std::same_as<T, Deps> || ...)
+        [[nodiscard]] T* GetOptional() const noexcept {
             return std::get<T*>(dependencies);
         }
     };

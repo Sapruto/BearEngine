@@ -34,7 +34,7 @@ namespace Systems {
         }
 
         [[nodiscard]] static Application& Get() noexcept {
-            assert(current != nullptr && "ApplicationContext is not set in this thread!");
+            assert(current != nullptr && "ApplicationContext is not set in this thread");
             return *current;
         }
     };
