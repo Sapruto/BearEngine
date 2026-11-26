@@ -8,7 +8,7 @@
 #include <memory>
 
 namespace World {
-    class Runtime;
+    class WorldLoop;
 }
 
 namespace World::Scene {
@@ -21,7 +21,7 @@ namespace World::Scene {
 
         Domains::DomainRoot* domainRoot;
 
-        friend class ::World::Runtime;
+        friend class ::World::WorldLoop;
         void WorldSeeYouChange() { isChangedScene = false; }
         void SetDomainRoot(Domains::DomainRoot* domainRoot) { this->domainRoot = domainRoot; }
         

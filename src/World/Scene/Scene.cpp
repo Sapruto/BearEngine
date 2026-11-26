@@ -2,9 +2,6 @@
 
 #include "World/Models/SceneModel.h"
 
-#include <algorithm>
-#include <utility>
-
 using namespace World::Scene;
 
 Scene::Scene() {
