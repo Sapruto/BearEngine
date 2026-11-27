@@ -34,7 +34,7 @@ void Scene::OnObjectEvent(Objects::Object* object, Objects::ObjectEvent event) {
                 eventBus.OnAddObject(object);
                 break;
             case Objects::ObjectEvent::REMOVE_OBJECT:
-                hierarchySystem.RemoveObject(object);
+                hierarchySystem.RemoveObject(object, DeleteStrategy::REATTACH_TO_PARENT);
                 eventBus.OnRemoveObject(object);
                 break;
         }
