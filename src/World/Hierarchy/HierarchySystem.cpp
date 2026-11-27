@@ -130,11 +130,11 @@ void HierarchySystem::RemoveObjectRecursive(Object* gameObjectToDelete, DeleteSt
             auto childIt = nodes.find(childId);
             if (childIt != nodes.end()) {
                 childIt->second.parentsIds.insert(childIt->second.parentsIds.end(),
-                                                  node->parentsIds.begin(),
-                                                  node->parentsIds.end());
+                                                node->parentsIds.begin(),
+                                                node->parentsIds.end());
                 auto& parents = childIt->second.parentsIds;
                 parents.erase(std::remove(parents.begin(), parents.end(), deletedId), 
-                              parents.end());
+                            parents.end());
             }
         }
     }
@@ -144,7 +144,7 @@ void HierarchySystem::RemoveObjectRecursive(Object* gameObjectToDelete, DeleteSt
         if (parentIt != nodes.end()) {
             auto& children = parentIt->second.childrenIds;
             children.erase(std::remove(children.begin(), children.end(), deletedId), 
-                           children.end());
+                        children.end());
         }
     }
     

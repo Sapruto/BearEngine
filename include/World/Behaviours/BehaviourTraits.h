@@ -67,14 +67,19 @@ namespace World::Behaviours {
 
         template<typename... Parents>
         constexpr size_t CountAncestors() noexcept {
-            auto countOne = []<typename P>() -> size_t {
-                if constexpr (HasStaticBehaviourId<P>) {
-                    return P::StaticBehaviourId().parents.size() + 1;
-                } else {
-                    return 1;
-                }
-            };
-            return (0 + ... + countOne.template operator()<Parents>());
+            if constexpr (sizeof...(Parents) == 0) {
+                return 0;
+            }
+            else {
+                auto countOne = []<typename P>() -> size_t {
+                    if constexpr (HasStaticBehaviourId<P>) {
+                        return P::StaticBehaviourId().parents.size() + 1;
+                    } else {
+                        return 1;
+                    }
+                };
+                return (0 + ... + countOne.template operator()<Parents>());
+            }
         }
 
         template<typename... Parents>
@@ -83,20 +88,22 @@ namespace World::Behaviours {
             std::array<BehaviourTypeId, total> result{};
             size_t index = 0;
 
-            auto appendParent = [&]<typename P>() {
-                if constexpr (HasStaticBehaviourId<P>) {
-                    constexpr auto pId = P::StaticBehaviourId();
-                    for (BehaviourTypeId ancestor : pId.parents) {
-                        result[index++] = ancestor;
+            if constexpr (sizeof...(Parents) > 0) {
+                auto appendParent = [&]<typename P>() {
+                    if constexpr (HasStaticBehaviourId<P>) {
+                        constexpr auto pId = P::StaticBehaviourId();
+                        for (BehaviourTypeId ancestor : pId.parents) {
+                            result[index++] = ancestor;
+                        }
+                        result[index++] = pId.id;
                     }
-                    result[index++] = pId.id;
-                }
-                else {
-                    result[index++] = TypeHash<P>();
-                }
-            };
+                    else {
+                        result[index++] = TypeHash<P>();
+                    }
+                };
+                (appendParent.template operator()<Parents>(), ...);
+            }
 
-            (appendParent.template operator()<Parents>(), ...);
             return result;
         }
 
