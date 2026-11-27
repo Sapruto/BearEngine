@@ -1,6 +1,6 @@
 #pragma once
 
-#include "World/Objects/Object.h"
+#include "World/Scene/Scene.h"
 
 namespace Domains {
     class IDomainSystem {
@@ -12,7 +12,7 @@ namespace Domains {
         virtual void EndFrameDomain() {}
         virtual void DestroyDomain() {}
 
-        virtual void AddByObject(World::Objects::Object* gameObject) = 0;
-        virtual void RemoveByObject(World::Objects::Object* gameObject) = 0;
+        virtual void OnSceneLoad([[maybe_unused]] World::Scene::Scene& newScene) {}
+        virtual void OnSceneUnload([[maybe_unused]] World::Scene::Scene& oldScene) {}
     };
 }

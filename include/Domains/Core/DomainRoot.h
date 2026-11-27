@@ -48,6 +48,18 @@ namespace Domains {
             }
         }
 
+        void OnSceneLoad(World::Scene::Scene& scene) {
+            for (auto& domainSystem : domainSystems) {
+                domainSystem->OnSceneLoad(scene);
+            }
+        }
+
+        void OnSceneUnload(World::Scene::Scene& scene) {
+            for (auto& domainSystem : domainSystems) {
+                domainSystem->OnSceneUnload(scene);
+            }
+        }
+
         const std::vector<std::unique_ptr<IDomainSystem>>& GetAllDomains() const { return domainSystems; }
     };
 }

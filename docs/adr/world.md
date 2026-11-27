@@ -1,101 +1,102 @@
-# Архитектура модуля `World`
+# `World` Module Architecture
 
-Модуль `World` является корневым контейнером и оркестратором игрового процесса. Архитектура построена как гибридная система, позволяющая комбинировать разные парадигмы организации данных и логики (ECS-подобный Data-Oriented подход, компонентный Unity-like подход и др.) в рамках единой сцены без использования стандартного C++ RTTI.
-
----
-
-## 1. Структура верхнего уровня (`WorldLoop`)
-
-`WorldLoop` инкапсулирует все сущности, необходимые для существования игры, и предоставляет верхнеуровневое API управления (`InitializeWorld`, `RunWorld`, `QuitWorld`).
-
-В состав `World` входят три главных подсистемы:
-* **`Application`** — низкоуровневые системные сервисы (время, управление ресурсами, ввод и т. д.).
-* **`DomainRoot` (`Domains`)** — реестр глобальных систем обработки данных (аналог ECS-систем), которые работают поверх пулов данных.
-* **`Theater`** — менеджер сцен. Хранит все доступные в игре сцены (`Scene`) и управляет переключением между ними.
+The `World` module acts as the root container and runtime orchestrator of the engine. It is designed as a multi-paradigm architecture capable of combining Data-Oriented ECS-like processing, Unity-style component scripts, and hierarchical node structures within a single scene—completely free of standard C++ RTTI.
 
 ---
 
-## 2. Жизненный цикл (`Execution Order`)
+## 1. Top-Level Structure (`WorldLoop` & `WorldContext`)
 
-`World` строго детерминирует порядок инициализации, обновления и уничтожения всех подсистем и активной сцены.
+`WorldLoop` encapsulates the core pillars of the simulation and exposes a clean top-level lifecycle API (`InitializeWorld`, `RunWorld`, `QuitWorld`) without direct knowledge of individual scenes:
 
-### Инициализация (`InitializeWorld`)
-1. `application->StartSystems()` — запуск системных сервисов.
-2. `currentScene->AwakeScene()` — первичная инициализация объектов активной сцены.
-3. `domainRoot->StartDomains()` — запуск логики доменов.
-4. `currentScene->StartScene()` — финальный старт объектов сцены перед первым кадром.
-
-### Игровой цикл (`RunWorld`)
-1. **Проверка смены сцены:** Если `theater->IsChangedScene()` возвращает `true`, мир фиксирует переход (`WorldSeeYouChange()`), получает новую сцену и последовательно вызывает для неё `AwakeScene()` и `StartScene()`.
-2. **Начало кадра:** `application->BeginFrameSystems()` $\rightarrow$ `domainRoot->BeginFrameDomains()`.
-3. **Обновление сцены:** `currentScene->UpdateScene()`.
-4. **Завершение кадра:** `domainRoot->EndFrameDomains()` $\rightarrow$ `application->EndFrameSystems()`.
-
-### Завершение работы (`QuitWorld`)
-1. `currentScene->DestroyScene()` — очистка объектов активной сцены.
-2. `domainRoot->DestroyDomains()` — остановка и очистка доменов.
-3. `application->DestroySystems()` — освобождение системных ресурсов.
+* **`Application` (`Systems`):** Low-level engine services (time, input, resource management).
+* **`DomainRoot` (`Domains`):** The registry and execution pipeline of global data-processing systems (analogous to ECS systems) operating over contiguous data pools.
+* **`Theater` (`Scene`):** The scene manager. Owns all loaded `Scene` instances, isolates scene transitions from `WorldLoop`, and coordinates scene load/unload notifications with `DomainRoot`.
+* **`WorldContext` (`WorldContext.h`):** A lightweight context structure (`Systems::Application&`, `Domains::DomainRoot&`) passed by `WorldLoop` into `Theater` during lifecycle calls so `Theater` can notify domains of scene transitions without storing raw pointers or requiring `friend` coupling.
 
 ---
 
-## 3. Сцена и модели парадигм (`Scene` & `Models`)
+## 2. Execution Order & Lifecycle
 
-### Устройство `Scene`
-Сцена (`Scene/Scene.h`) выступает контейнером для игровых объектов и их обработчиков:
-* **`ObjectStorage`** — хранилище всех объектов (`Object`), принадлежащих сцене.
-* **`SceneEventBus`** — шина событий уровня сцены.
-* **`ModelStorages`** — хранилище моделей обработки сцены (`SceneModel`).
-* **`HierarchySystem`** — граф связей между объектами текущей сцены.
+`WorldLoop` enforces a deterministic initialization, frame update, and teardown sequence across all subsystems.
 
-### Архитектура моделей (`Models/`)
-Папка `Models` реализует механизм расширения движка под разные архитектурные парадигмы (ECS, Unity-like, Godot-like и т. д.).
+### Initialization (`InitializeWorld`)
+1. `application->StartSystems()` — initializes low-level engine services.
+2. `theater->StartTheater(GetContext())` — selects the initial scene (defaulting to the first registered scene if none was explicitly queued), runs `AwakeScene()` $\rightarrow$ `StartScene()`, and notifies domains via `domainRoot.OnSceneLoad(*currentScene)`.
+3. `domainRoot->StartDomains()` — initializes domain systems.
 
-* **Пара `ObjectModel` — `SceneModel`:** Каждый подход описывается парой классов. `ObjectModel` прикрепляется к конкретному `Object` и хранит данные/логику уровня объекта, а `SceneModel` отвечает за их массовую обработку на уровне `Scene`.
-* **Идентификация без RTTI:** Каждой паре `ObjectModel`–`SceneModel` назначается статически генерируемый кроссплатформенный `ID` (через `ModelTraits.h`). Сцена использует этот `ID` для маршрутизации моделей объектов в соответствующие модели сцены.
-* **`ModelStorage`:** Хранит экземпляры `SceneModel` в единственном числе поверх `std::vector`, обеспечивая минимальный оверхед по памяти и быстрый доступ по id.
+### Main Game Loop (`RunWorld`)
+1. **Frame Start:** `application->BeginFrameSystems()` $\rightarrow$ `domainRoot->BeginFrameDomains()`.
+2. **Theater & Scene Update:** `theater->UpdateTheater(GetContext())`:
+   * **Deferred Scene Transition:** If `ChangeCurrentScene()` was called during the previous frame, `Theater` executes `SwapToNextScene()` cleanly at the start of the tick: calls `domainRoot.OnSceneUnload(*currentScene)`, switches `currentScene` to `nextScene`, runs `AwakeScene()` and `StartScene()` on the new scene, and triggers `domainRoot.OnSceneLoad(*currentScene)`.
+   * **Active Scene Tick:** Calls `currentScene->UpdateScene()`.
+3. **Frame End:** `domainRoot->EndFrameDomains()` $\rightarrow$ `application->EndFrameSystems()`.
 
----
-
-## 4. Реализованные модели (`Data` & `Behaviours`)
-
-На данный момент в движке реализованы две базовые модели организации логики:
-
-### 1. `Data/` (ECS-подобный подход)
-Модель, ориентированная на работу с чистыми данными и идентификаторами (`DataTag`, `DataContainer`).
-* **`DataPool<T>`:** Типизированное хранилище компонентов данных.
-* **Рекомендация по использованию:** Вместо ручного обхода объектов в `WorldLoop` или `Scene` следует создавать системы в `DomainRoot`, наследуя их от `DataPool<T>` с нужным типом данных.
-
-### 2. `Behaviours/` (Unity-like подход)
-Классическая объектно-ориентированная модель с методами жизненного цикла (`Awake`, `Start`, `Update`, `Destroy`), реализованная через связку `ObjectBehaviourModel` и `SceneBehaviourModel`.
-* **`BehaviourTraits.h`:** Compile-time генератор метаданных типов (`BehaviourId`). Вычисляет 64-битный хэш класса и собирает статический массив идентификаторов всех его предков без использования RTTI и динамических аллокаций.
-* **`MonoBehaviour`:** Базовый класс поведения, хранящий ссылку на владельца (`Object*`), свой `BehaviourId` и битовую маску переопределённых методов.
-* **`MonoBehaviourT<Derived, Base>` (CRTP):** Оптимизированная обёртка над `MonoBehaviour`. На этапе компиляции определяет переопределённые методы жизненного цикла и автоматически формирует цепочку наследования для полиморфного поиска (`Get<Base>()`, `GetAll<Base>()`, `IsA<Base>()`).
-* **`ObjectBehaviourModel`:** Контейнер компонентов объекта. Использует агрегированную битовую маску (`combinedMask`) для мгновенного пропуска холостых проходов, гарантирует детерминированный порядок выполнения (строго по порядку добавления) и поддерживает безопасное отложенное удаление компонентов во время обновления.
-* **Правило:** Все пользовательские скрипты должны наследоваться строго от `MonoBehaviourT<Derived>` (или `MonoBehaviourT<Derived, Base>` при наследовании от другого скрипта), чтобы корректно формировались битовые маски и иерархия типов.
+### Shutdown (`QuitWorld`)
+1. `theater->DestroyTheater(GetContext())` — unloads the active scene (`domainRoot.OnSceneUnload`), triggers logical `DestroyScene()` callbacks, and releases all scene memory via RAII (`scenes.clear()`).
+2. `domainRoot->DestroyDomains()` — tears down domain systems and pools.
+3. `application->DestroySystems()` — releases application-level resources.
 
 ---
 
-## 5. Вспомогательные подсистемы
+## 3. Scene, Theater & Paradigm Models (`Scene` & `Models`)
 
-### Сигналы и события (`Signal.h`)
-* Легковесный механизм пробрасывания коллбеков на любой уровень архитектуры.
-* Внутренний класс `Delegate` занимает ровно **16 байт** и работает без лишних аллокаций.
-* **Системная роль:** `Object` использует `Signal` для автоматического уведомления `Scene` о добавлении или удалении `ObjectModel`, чтобы сцена могла своевременно зарегистрировать или удалить данные в соответствующей `SceneModel`.
+### `Theater` (`Scene/Theater.h`)
+`Theater` acts as a self-contained scene state machine:
+* **Deferred Switching (`nextScene`):** Calling `ChangeCurrentScene(Scene*)` queues the transition into `nextScene` rather than mutating `currentScene` mid-frame, preventing use-after-free bugs when scripts trigger level changes inside `UpdateScene()`.
+* **Non-Destructive Scene Unloading:** Switching away from a scene invokes `OnSceneUnload` in `DomainRoot` without destroying the `Scene` instance, preserving its state in memory for fast restoration unless explicitly removed via `RemoveScene()`.
 
-### Иерархия (`Hierarchy/`)
-* Реализована в виде направленного ациклического графа (поли-иерархии) и хранится внутри `Scene`.
-* В отличие от классического дерева, один `Object` может иметь **произвольное количество родителей** и **произвольное количество детей**.
-* API позволяет выполнять обход и поиск на любую глубину в обе стороны (предки, потомки, «дедушки» и т. д.).
+### `Scene` (`Scene/Scene.h`)
+A `Scene` acts as a container for entities and paradigm processors:
+* **`ObjectStorage`:** Slot-based `O(1)` storage (`freeIndices`) owning all `Object` instances in the scene, featuring deferred destruction (`pendingDestroy` + `SetLocked`) to prevent iterator invalidation or self-destruction crashes during frame updates.
+* **`SceneEventBus`:** Event dispatcher for scene-level hooks (`OnAwakeScene`, `OnStartScene`, `OnUpdateScene`, `OnDestroyScene`, `OnAddObject`, `OnRemoveObject`).
+* **`SceneModelStorage`:** Singleton-per-type storage holding active `SceneModel` processors.
+* **`HierarchySystem`:** Poly-hierarchical graph tracking parent-child relationships within the scene.
 
-### Фабрики и Префабы (`Creation/` & `Prefabs/`)
-* **`Creation/` *(Beta)*:** Набор строителей (`ObjectBuilder`, `DataBuilder`, `BehaviourBuilder`) для декларативной сборки объектов и первичного наполнения сцены моделями.
-* **`Prefabs/` *(In Development)*:** Подсистема шаблонов объектов (`Prefab`, `PrefabSystem`) для клонирования и инстанцирования преднастроенных сущностей.
+### Paradigm Extension Mechanism (`Models/`)
+The `Models` layer decouples entity attachments from batch processing so multiple architectural paradigms can coexist on the same `Object`:
+* **`ObjectModel` & `SceneModel` Pairs:** Every paradigm consists of an `IObjectModel` (attached to individual `Object` instances) and a matching `ISceneModel` (registered in `Scene` to batch-process those models).
+* **Compile-Time RTTI-Free Routing:** `ModelTraits.h` generates deterministic 64-bit FNV-1a type hashes at compile time. `SceneModelT<TObjectModel>` shares its `ModelTypeId` with `TObjectModel`, allowing `Scene` to route `ADD_MODEL` and `REMOVE_MODEL` signals directly to the corresponding `ISceneModel` in $O(\log N)$ without `dynamic_cast`.
 
 ---
 
-## 6. Сводка правил для разработчиков (Best Practices)
+## 4. Implemented Paradigms (`Data` & `Behaviours`)
 
-1. **Никакого RTTI:** Для регистрации новых парадигм и моделей используйте только статическую генерацию ID через `ModelTraits`.
-2. **Только `MonoBehaviourT`:** При написании компонентов в стиле Unity наследуйтесь от `MonoBehaviourT<MyScript>` (или `MonoBehaviourT<ChildScript, ParentScript>` при наследовании), а не напрямую от `MonoBehaviour`.
-3. **Разделение логики и данных:** Для массовой обработки однотипных данных (физика, ИИ, трансформации) используйте связку `DomainSystem` + `DataPool<T>` вместо `MonoBehaviour`.
-4. **Соблюдение фаз кадра:** Логика доменов выполняется в `BeginFrame` / `EndFrame`, а объектная логика сцены — строго между ними в `UpdateScene()`.
+### 1. `Data/` (ECS-Oriented Paradigm)
+Designed for cache-friendly, data-oriented batch processing (`DataTag`, `DataContainer`, `DataPool<T>`):
+* **`DataPool<T>`:** A sparse-set / slot-map container storing contiguous `std::vector<T>` arrays addressed by generational `DataId` handles (`O(1)` lookup, swap-and-pop removal, safe handle validation).
+* **`DataContainer`:** An `ObjectModel` attached to an `Object` holding lightweight `DataKey` references (`PoolId` + `DataId`) to its components across domains.
+* **Best Practice:** Implement domains in `DomainRoot` as owners of `DataPool<T>` instances to iterate over dense arrays directly during `BeginFrameDomains()` / `EndFrameDomains()`.
+
+### 2. `Behaviours/` (Unity-Like Component Paradigm)
+An object-oriented scripting layer providing standard lifecycle hooks (`OnBehaviourAwake`, `OnBehaviourStart`, `OnBehaviourUpdate`, `OnBehaviourDestroy`) via `ObjectBehaviourModel` and `SceneBehaviourModel`:
+* **`BehaviourTraits.h`:** Compile-time type metadata generator (`BehaviourId`) that computes a 64-bit type hash and records a static array of ancestor `BehaviourTypeId`s without RTTI or heap allocations.
+* **`MonoBehaviourT<Derived, Base>` (CRTP):** Automatically detects which lifecycle hooks a script overrides at compile time (storing them as bitflags) and builds the inheritance chain for polymorphic queries (`Get<Base>()`, `GetAll<Base>()`, `IsA<Base>()`).
+* **`ObjectBehaviourModel`:** Manages all `MonoBehaviour` instances on an `Object`. Uses an aggregated bitmask (`combinedMask`) to skip empty update passes in a single check, preserves deterministic insertion order, and supports safe deferred removal (`pendingRemove`) when scripts destroy themselves mid-frame.
+* **Rule:** User scripts must always inherit from `MonoBehaviourT<Derived>` (or `MonoBehaviourT<Derived, Base>` when subclassing another script) so lifecycle bitmasks and type hierarchies are generated properly.
+
+---
+
+## 5. Supporting Subsystems
+
+### Zero-Allocation Signals (`Signal.h`)
+* Lightweight callback mechanism (`Delegate`, `SingleSignal`, `Signal`) used to decouple engine layers without circular header dependencies.
+* `Delegate` fits in **16 bytes** with zero dynamic heap allocations.
+* **Core Role:** `Object` and `ObjectStorage` emit signals on entity/model creation and removal, enabling `Scene` to automatically register and unregister models in `SceneModelStorage`.
+
+### Poly-Hierarchy (`Hierarchy/`)
+* Implemented as a Directed Acyclic Graph (DAG) scoped to each `Scene`.
+* Unlike a strict single-parent tree, an `Object` can have **multiple parents** and **multiple children** simultaneously.
+* Supports arbitrary-depth traversal and queries in both directions (ancestors and descendants).
+
+### Builders & Prefabs (`Creation/` & `Prefabs/`)
+* **`Creation/` *(Beta)*:** Declarative fluent builders (`ObjectBuilder`, `DataBuilder`, `BehaviourBuilder`) for clean, JSON-like entity construction.
+* **`Prefabs/` *(In Development)*:** Template definitions (`Prefab`, `PrefabSystem`) for cloning and instantiating reusable entity hierarchies.
+
+---
+
+## 6. Developer Guidelines (Best Practices)
+
+1. **No Standard RTTI:** Never use `typeid` or `dynamic_cast`. Rely on `ModelTraits` and `BehaviourTraits` for compile-time type identification.
+2. **Always Inherit from `MonoBehaviourT`:** Subclass `MonoBehaviourT<MyScript>` (or `MonoBehaviourT<Child, Parent>`) rather than raw `MonoBehaviour`.
+3. **Prefer `DataPool<T>` for Hot Paths:** Use `Domain` + `DataPool<T>` for high-count, homogeneous data (transforms, physics, rendering) and reserve `MonoBehaviour` for high-level gameplay logic.
+4. **Rely on RAII for Memory Cleanup:** Use `OnBehaviourDestroy()` / `DestroyScene()` strictly for logical gameplay teardown (unsubscribing events, triggering effects); let C++ destructors handle memory deallocation.

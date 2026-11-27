@@ -2,6 +2,7 @@
 
 #include "Types.h"
 #include "DataTag.h"
+#include "DataContainer.h"
 
 #include <atomic>
 #include <vector>
@@ -38,10 +39,12 @@ namespace World::Data {
             bool isAlive = false;
         };
 
-        std::vector<DataT> allData;
         std::vector<GenOrIndex> denseToSlot;
         std::vector<Slot> slots;
         std::vector<GenOrIndex> freeIndices;
+
+    protected:
+        std::vector<DataT> allData;
 
     public:
         DataPool() = default;
@@ -111,6 +114,16 @@ namespace World::Data {
             if (!slot.isAlive || slot.generation != gen) return nullptr;
 
             return &allData[slot.denseIndex];
+        }
+
+        DataT* GetDataPtr(const DataContainer& container) {
+            const PoolId myPoolId = GetPoolId();
+            for (const DataKey& key : container.dataIds) {
+                if (key.poolId == myPoolId) {
+                    return GetDataPtr(key.dataId);
+                }
+            }
+            return nullptr;
         }
 
         const std::vector<DataT>& GetAllData() const {

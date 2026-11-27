@@ -1,13 +1,12 @@
 #pragma once
 
-#include "Logger/Logger.h"
 #include "Systems/Core/Application.h"
 #include "Systems/Core/ApplicationFabric.h"
 #include "Domains/Core/DomainRoot.h"
 
 #include "Scene/Theater.h"
+#include "WorldContext.h"
 
-#include <stdexcept>
 #include <memory>
 
 namespace World {
@@ -17,13 +16,8 @@ namespace World {
         std::unique_ptr<Domains::DomainRoot> domainRoot;
         std::unique_ptr<Scene::Theater> theater;
 
-        Scene::Scene* GetCurrentScene() {
-            Scene::Scene* currentScene = theater->GetCurrentScene();
-            if (!currentScene) {
-                Logging::LoggerFacade::Fatal("No current scene");
-                throw std::runtime_error("No current scene");
-            }
-            return currentScene;
+        WorldContext GetContext() {
+            return WorldContext(*application, *domainRoot);
         }
 
     public:
@@ -32,46 +26,26 @@ namespace World {
         theater(std::make_unique<Scene::Theater>())
         {
             application = Systems::ApplicationFabric::Create();
-            theater->SetDomainRoot(domainRoot.get());
         }
 
         void InitializeWorld() {
-            Scene::Scene* currentScene = GetCurrentScene();
-
             application->StartSystems();
-
-            currentScene->AwakeScene();
-
             domainRoot->StartDomains();
-
-            currentScene->StartScene();
+            theater->StartTheater(GetContext());
         }
 
         void RunWorld() {
-            Scene::Scene* currentScene = GetCurrentScene();
-
-            if (theater->IsChangedScene()) {
-                theater->WorldSeeYouChange();
-                currentScene = theater->GetCurrentScene();
-
-                currentScene->AwakeScene();
-
-                currentScene->StartScene();
-            }
-
             application->BeginFrameSystems();
             domainRoot->BeginFrameDomains();
 
-            currentScene->UpdateScene();
+            theater->UpdateTheater(GetContext());
 
             domainRoot->EndFrameDomains();
             application->EndFrameSystems();
         }
         
         void QuitWorld() {
-            Scene::Scene* currentScene = GetCurrentScene();
-
-            currentScene->DestroyScene();
+            theater->DestroyTheater(GetContext());
             domainRoot->DestroyDomains();
             application->DestroySystems();
         }

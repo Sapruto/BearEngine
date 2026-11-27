@@ -300,12 +300,7 @@ namespace World::Behaviours {
                 if (*it && (*it)->Has(MonoBehaviour::BehaviourDestroy)) {
                     (*it)->OnBehaviourDestroy();
                 }
-                if (*it) (*it)->SetOwner(nullptr);
             }
-            behaviours.clear();
-            behaviourIndexMap.clear();
-            behavioursByType.clear();
-            combinedMask = MonoBehaviour::None;
             isDestroyed = true;
         }
 

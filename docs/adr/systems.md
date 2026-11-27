@@ -1,79 +1,79 @@
-# Архитектура модуля `Systems`
+# `Systems` Module Architecture
 
-Модуль `Systems` реализует инфраструктуру глобальных сервисов движка («синглтонов» уровня приложения, таких как `TimeSystem`, `InputSystem`, `ResourceSystem`). Эти сервисы необходимы многим подсистемам движка — как доменным системам, так и объектным компонентам (`MonoBehaviour`). Архитектура позволяет избежать проблем классических глобальных синглтонов, каскадного пробрасывания зависимостей через иерархию классов и использования стандартного C++ RTTI.
+The `Systems` module provides the infrastructure for application-level core services (such as `TimeSystem`, `InputSystem`, and `ResourceSystem`). These services are consumed across the entire engine—both by domain systems and by object components (`MonoBehaviour`). This design avoids the pitfalls of classic global singletons, deep dependency-passing chains, and standard C++ RTTI.
 
 ---
 
-## 1. Структура верхнего уровня (`Application` и `ApplicationFabric`)
+## 1. Top-Level Structure (`Application` & `ApplicationFabric`)
 
 ### `Application` (`Application.h`)
-Центральный реестр и владелец всех системных сервисов приложения:
-* **Единственность экземпляра:** Хранит и регистрирует все системы в единственном экземпляре в `std::unordered_map<std::string, std::unique_ptr<ISystem>>`.
-* **Идентификация без RTTI:** Для обхода RTTI и `dynamic_cast` используется строковое имя системы (`GetSystemNameStatic()`), которое также служит для удобной отладки и логирования.
-* **Контроль жизненного цикла:** Управляет фазами работы сервисов через методы `StartSystems()`, `BeginFrameSystems()`, `EndFrameSystems()` и `DestroySystems()`. Регистрация новых систем через `AddSystem<T>()` допускается только до вызова `StartSystems()`.
+The central registry and owner of all application-level services:
+* **Single Instance Guarantee:** Registers and owns each system as a unique instance inside `std::unordered_map<std::string, std::unique_ptr<ISystem>>`.
+* **RTTI-Free Identification:** Identifies systems via a compile-time string name (`GetSystemNameStatic()`), eliminating `dynamic_cast` while providing readable names for debugging and logging.
+* **Lifecycle Control:** Manages service phases via `StartSystems()`, `BeginFrameSystems()`, `EndFrameSystems()`, and `DestroySystems()`. Registering new systems via `AddSystem<T>()` is strictly restricted to the initialization phase before `StartSystems()` is invoked.
 
 ### `ApplicationFabric` (`ApplicationFabric.h`)
-Фабрика инициализации приложения:
-* Создает экземпляр `Application` (`Create()`) и регистрирует в нем все доступные системы движка (`SetupApplication()`), такие как `ResourceSystem`, `TimeSystem` и др.
+The application bootstrapper:
+* Instantiates `Application` (`Create()`) and registers all built-in engine services (`SetupApplication()`), such as `ResourceSystem` and `TimeSystem`.
 
 ---
 
-## 2. Жизненный цикл систем (`Execution Order`)
+## 2. Execution Order & Lifecycle
 
-Жизненный цикл `Application` строго синхронизирован с циклом мира (`World`):
+The `Application` lifecycle is strictly synchronized with the main `WorldLoop`:
 
-### Инициализация (`StartSystems`)
-* Вызывается при старте мира (`InitializeWorld`) до инициализации сцен и доменов.
-* Блокирует дальнейшее добавление новых систем (`isStart = true`) и последовательно вызывает `StartSystem()` у всех зарегистрированных сервисов.
+### Initialization (`StartSystems`)
+* Invoked during `WorldLoop::InitializeWorld()` prior to starting domains and scenes.
+* Locks system registration (`isStart = true`) and sequentially calls `StartSystem()` on all registered services.
 
-### Игровой цикл (`BeginFrameSystems` / `EndFrameSystems`)
-1. **Начало кадра:** `application->BeginFrameSystems()` вызывается в самом начале `RunWorld()` до обновления доменов и сцены.
-2. **Завершение кадра:** `application->EndFrameSystems()` вызывается в самом конце `RunWorld()` после завершения логики сцены и доменов.
+### Main Game Loop (`BeginFrameSystems` / `EndFrameSystems`)
+1. **Frame Start:** `application->BeginFrameSystems()` runs at the very beginning of `RunWorld()` before domain and scene updates.
+2. **Frame End:** `application->EndFrameSystems()` runs at the very end of `RunWorld()` after scene and domain logic completes.
 
-### Завершение работы (`DestroySystems`)
-* Вызывается при уничтожении мира (`QuitWorld`) после очистки сцены и доменов, освобождая системные ресурсы через `DestroySystem()`.
+### Shutdown (`DestroySystems`)
+* Invoked during `WorldLoop::QuitWorld()` after the theater and domains are torn down, releasing all system resources via `DestroySystem()`.
 
 ---
 
-## 3. Создание систем (`ISystem` и `BaseSystem`)
+## 3. Creating Systems (`ISystem` & `BaseSystem`)
 
-Все системные сервисы строятся на базе контрактов из `ISystem.h`:
-* **`ISystem`:** Базовый интерфейс для создания новых систем. Определяет виртуальные методы жизненного цикла (`StartSystem`, `BeginFrameSystem`, `EndFrameSystem`, `DestroySystem`) и чистый виртуальный метод `GetSystemName()`.
-* **`NamedSystemType<T>`:** C++20 концепт, проверяющий наследование от `ISystem` и наличие статического метода `GetSystemNameStatic()`.
-* **`BaseSystem<Derived>`:** Вспомогательная CRTP-обертка над `ISystem`, которая на этапе компиляции (`static_assert`) проверяет наличие `GetSystemNameStatic()` и автоматически реализует `GetSystemName()`.
+All system services adhere to the contracts defined in `ISystem.h`:
+* **`ISystem`:** The base interface for engine services. Declares virtual lifecycle hooks (`StartSystem`, `BeginFrameSystem`, `EndFrameSystem`, `DestroySystem`) and the pure virtual `GetSystemName()`.
+* **`NamedSystemType<T>`:** A C++20 concept enforcing inheritance from `ISystem` and the presence of a static `GetSystemNameStatic()` method.
+* **`BaseSystem<Derived>`:** A CRTP helper wrapper over `ISystem` that enforces `GetSystemNameStatic()` at compile time (`static_assert`) and automatically implements `GetSystemName()`.
 
 ```cpp
 class InputSystem : public Systems::BaseSystem<InputSystem> {
 public:
     static constexpr std::string_view GetSystemNameStatic() { return "InputSystem"; }
 
-    void StartSystem() override { /* Инициализация */ }
-    void BeginFrameSystem() override { /* Опрос устройств ввода */ }
+    void StartSystem() override { /* Initialize input devices */ }
+    void BeginFrameSystem() override { /* Poll input state */ }
 };
 ```
 
 ---
 
-## 4. Контекст и внедрение зависимостей (`ApplicationContext` и `HasRequired`)
+## 4. Context & Dependency Injection (`ApplicationContext` & `HasRequired`)
 
-Чтобы избежать каскадного пробрасывания указателя на `Application` через множество уровней вложенности (`World` → `Theater` → `Scene` → `ObjectStorage` → `Object` → `ModelStorage` → `Behaviours` → `MonoBehaviour`) и при этом не прибегать к классическим глобальным синглтонам, используются `ApplicationContext` и `HasRequired`.
+To eliminate cascading `Application*` parameter passing (`WorldLoop` $\rightarrow$ `Theater` $\rightarrow$ `Scene` $\rightarrow$ `ObjectStorage` $\rightarrow$ `Object` $\rightarrow$ `Behaviours` $\rightarrow$ `MonoBehaviour`) without resorting to mutable global state, the engine uses `ApplicationContext` and `HasRequired`.
 
 ### `ApplicationContext` (`ApplicationContext.h`)
-Потокобезопасный (`thread_local`) держатель указателя на активный экземпляр `Application`:
-* **Решение проблем синглтонов:** Обеспечивает изоляцию потоков, поддержку нескольких независимых экземпляров `Application` (например, в тестах или редакторе) и детерминированное время жизни.
-* **RAII-управление (`ApplicationContext::Scope`):** Устанавливает активный `Application` при входе в область видимости и автоматически восстанавливает предыдущий при выходе. Защищен от копирования и перемещения.
+A thread-safe (`thread_local`) holder pointing to the active `Application` instance:
+* **Singleton Alternative:** Ensures thread isolation, supports multiple independent `Application` instances (e.g., in unit tests or editor viewports), and enforces deterministic lifetimes.
+* **RAII Scoping (`ApplicationContext::Scope`):** Binds the active `Application` upon entering scope and automatically restores the previous context on exit. Non-copyable and non-movable.
 
 ### `HasRequired<Deps...>` (`HasRequired.h`)
-Наследуемый шаблонный миксин для декларативного получения зависимостей в любом классе (доменной системе, `MonoBehaviour` и др.):
-* **Синтаксис:** Класс наследуется от `public Systems::HasRequired<Args...>`, где в `Args` через запятую перечисляются типы нужных систем.
-* **Автоматическое разрешение:** При конструировании `HasRequired` самостоятельно обращается к `ApplicationContext::Get()` и кэширует указатели на запрошенные системы в `std::tuple<Deps*...>`.
-* **Доступ без оверхеда:** Внутри кода класса нужная система запрашивается напрямую через `GetRequired<SystemT>()` за $O(1)$ без поиска в мапах и с проверкой на этапе компиляции, что `SystemT` был указан в списке зависимостей.
+A variadic CRTP/mixin base class for declarative dependency resolution in any engine class (domains, `MonoBehaviour`, scene events, etc.):
+* **Syntax:** Inherit from `public Systems::HasRequired<Args...>`, listing the required system types as template arguments.
+* **Automatic Resolution:** During construction, `HasRequired` queries `ApplicationContext::Get()` and caches pointers to the requested services inside `std::tuple<Deps*...>`.
+* **Zero-Overhead Access:** Inside class methods, dependencies are retrieved via `GetRequired<SystemT>()` in $O(1)$ time with zero map lookups and compile-time verification that `SystemT` was declared in the dependency list.
 
 ```cpp
 class PlayerMovement : public MonoBehaviourT<PlayerMovement>,
                        public Systems::HasRequired<TimeSystem, InputSystem> {
 public:
-    void Update() override {
+    void OnBehaviourUpdate() override {
         float dt = GetRequired<TimeSystem>()->GetDeltaTime();
         auto* input = GetRequired<InputSystem>();
     }
@@ -82,9 +82,9 @@ public:
 
 ---
 
-## 5. Сводка правил для разработчиков (Best Practices)
+## 5. Developer Guidelines (Best Practices)
 
-1. **Использование `BaseSystem`:** При создании новой системы наследуйтесь от `Systems::BaseSystem<YourSystem>` (реализующего `ISystem`) и определяйте `static constexpr std::string_view GetSystemNameStatic()` для работы без RTTI.
-2. **Регистрация в `ApplicationFabric`:** Все системные сервисы движка регистрируются централизованно в `ApplicationFabric::SetupApplication()` до вызова `StartSystems()`.
-3. **Зависимости через `HasRequired`:** Для доступа к системам внутри компонентов и доменов используйте наследование `public Systems::HasRequired<SystemA, SystemB>` и вызов `GetRequired<SystemA>()`.
-4. **Соблюдение `ApplicationContext::Scope`:** Любое создание или обновление сущностей, использующих `HasRequired`, должно выполняться в рамках активного `ApplicationContext::Scope`.
+1. **Always Use `BaseSystem`:** Inherit new services from `Systems::BaseSystem<YourSystem>` and define `static constexpr std::string_view GetSystemNameStatic()` to keep the module RTTI-free.
+2. **Centralize Registration:** Register all engine services inside `ApplicationFabric::SetupApplication()` before `StartSystems()` is called.
+3. **Declare Dependencies via `HasRequired`:** Inherit from `public Systems::HasRequired<SystemA, SystemB>` and access services via `GetRequired<SystemA>()` instead of storing manual pointers.
+4. **Enforce `ApplicationContext::Scope`:** Any instantiation or execution of types inheriting from `HasRequired` must occur within an active `ApplicationContext::Scope`.
