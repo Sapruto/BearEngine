@@ -58,5 +58,11 @@ namespace World {
         std::unordered_map<int, std::vector<Objects::Object*>> GetTreeAroundObject(Objects::Object* gameObject, unsigned int up, unsigned int down);
         
         std::unordered_map<int, std::vector<Objects::Object*>> GetAllTree();
+
+        void AddFromTree(const std::vector<std::pair<Objects::Object*, Objects::Object*>>& edges) {
+            for (auto& edge : edges) {
+                AddCommunication(edge.second, {edge.first}, true);
+            }
+        }
     };
 }

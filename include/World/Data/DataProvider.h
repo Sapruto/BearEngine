@@ -23,12 +23,9 @@ namespace World::Data {
         std::unordered_map<PoolId, PoolEntry> pools;
         std::unordered_map<std::type_index, IDataPool*> typeToPool;
 
-        ContainerPool containerPool;
-
     public:
-        DataProvider() {
-            RegisterPool(&containerPool);
-        }
+        DataProvider() = default;
+        ~DataProvider() = default;
 
         template<PoolData DataT>
         bool RegisterPool(DataPool<DataT>* pool) {
@@ -114,6 +111,13 @@ namespace World::Data {
             return pool->GetDataPtr(key.dataId);
         }
 
-        ContainerPool* GetContainerPool() { return &containerPool; }
+        void OnRegister([[maybe_unused]] DataContainer& container) override {}
+
+        void OnUnregister(DataContainer& container) override {
+            for (const DataKey& key : container.dataIds) {
+                RemoveData(key);
+            }
+            container.dataIds.clear();
+        }
     };
 }

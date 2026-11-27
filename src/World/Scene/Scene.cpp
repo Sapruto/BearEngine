@@ -30,9 +30,11 @@ void Scene::OnObjectEvent(Objects::Object* object, Objects::ObjectEvent event) {
     if (object) {
         switch (event) {
             case Objects::ObjectEvent::ADD_OBJECT:
+                hierarchySystem.AddObject(object);
                 eventBus.OnAddObject(object);
                 break;
             case Objects::ObjectEvent::REMOVE_OBJECT:
+                hierarchySystem.RemoveObject(object);
                 eventBus.OnRemoveObject(object);
                 break;
         }

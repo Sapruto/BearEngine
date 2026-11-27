@@ -29,5 +29,6 @@ namespace World::Scene {
         Models::SceneModelStorage& GetModelStorage() { return sceneModelStorage; }
         HierarchySystem& GetHierarchy() { return hierarchySystem; }
         SceneEventBus& GetEventBus() { return eventBus; }
+        Objects::ObjectStorage& GetObjectStorage() { return objects; }
     };
 }
