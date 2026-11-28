@@ -1,9 +1,11 @@
 #pragma once
 
 #include "../Models/ObjectModel.h"
+#include "General/Ordering/Ordering.h"
 #include "MonoBehaviour.h"
 
 #include <algorithm>
+#include <cassert>
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
@@ -12,22 +14,52 @@
 namespace World::Behaviours {
     class ObjectBehaviourModel : public Models::ObjectModelT<ObjectBehaviourModel> {
     private:
+        enum class LifeState : std::uint8_t {
+            CREATED = 0,
+            AWOKEN  = 1,
+            STARTED = 2
+        };
+
         Objects::Object* owner = nullptr;
 
         std::vector<std::unique_ptr<MonoBehaviour>> behaviours;
 
+        General::Ordering::Ordering<BehaviourId> ordering;
+        
+        mutable std::vector<std::size_t> orderIndices;
+        mutable bool isDirtyOrder = false;
+
         std::unordered_map<MonoBehaviour*, std::size_t> behaviourIndexMap;
         std::unordered_map<BehaviourTypeId, std::unordered_set<std::size_t>> behavioursByType;
-        std::vector<MonoBehaviour*> pendingRemove;
 
         std::uint32_t combinedMask = MonoBehaviour::None;
 
-        bool isAwoken = false;
-        bool isStarted = false;
+        LifeState lifeState = LifeState::CREATED;
         bool isDestroyed = false;
         bool isIterating = false;
 
         bool isDirtyMask = false;
+        bool hasPendingRemovals = false;
+
+        static constexpr bool AtLeast(LifeState current, LifeState threshold) noexcept {
+            return static_cast<std::uint8_t>(current) >= static_cast<std::uint8_t>(threshold);
+        }
+
+        bool HasCustomOrdering() const noexcept {
+            const auto& cfg = ordering.GetConfig();
+            return !cfg.order.empty() || cfg.missingPolicy != General::Ordering::MissingPolicy::AppendAtEnd;
+        }
+
+        void EnsureOrder() const {
+            if (!isDirtyOrder) return;
+            if (!HasCustomOrdering()) {
+                orderIndices.clear();
+            }
+            else {
+                orderIndices = ordering.BuildPermutation(behaviours);
+            }
+            isDirtyOrder = false;
+        }
 
         void RegisterTypeIndex(const BehaviourId& bId, std::size_t index) {
             behavioursByType[bId.id].insert(index);
@@ -64,7 +96,7 @@ namespace World::Behaviours {
             isDirtyMask = false;
         }
 
-        void RemoveImmediate(MonoBehaviour* behaviour) {
+        void RemoveImmediate(MonoBehaviour* behaviour, bool callDestroy = true) {
             if (!behaviour || isDestroyed || behaviours.empty()) return;
 
             auto it = behaviourIndexMap.find(behaviour);
@@ -73,13 +105,16 @@ namespace World::Behaviours {
             const std::size_t index = it->second;
             const std::size_t lastIndex = behaviours.size() - 1;
 
-            if (behaviour->Has(MonoBehaviour::BehaviourDestroy)) {
-                behaviour->OnBehaviourDestroy();
-            }
-            behaviour->SetOwner(nullptr);
-
             behaviourIndexMap.erase(it);
             UnregisterTypeIndex(behaviour->GetId(), index);
+
+            if (callDestroy && behaviour->Has(MonoBehaviour::BehaviourDestroy) && !isDestroyed) {
+                const bool wasIterating = isIterating;
+                isIterating = true;
+                behaviour->OnBehaviourDestroy();
+                isIterating = wasIterating;
+            }
+            behaviour->SetOwner(nullptr);
 
             if (index != lastIndex) {
                 behaviours[index] = std::move(behaviours[lastIndex]);
@@ -90,27 +125,40 @@ namespace World::Behaviours {
             }
             behaviours.pop_back();
 
+            isDirtyOrder = true;
             isDirtyMask = true;
         }
 
         void FlushPendingRemoves() {
-            if (pendingRemove.empty() || isDestroyed) return;
+            if (!hasPendingRemovals) return;
+            hasPendingRemovals = false;
 
-            std::vector<MonoBehaviour*> toRemove;
-            toRemove.swap(pendingRemove);
+            const bool wasIterating = isIterating;
+            isIterating = true;
 
-            for (MonoBehaviour* target : toRemove) {
-                RemoveImmediate(target);
+            for (std::size_t i = behaviours.size(); i-- > 0; ) {
+                MonoBehaviour* b = behaviours[i].get();
+                if (b && b->IsPendingRemoval() && b->Has(MonoBehaviour::BehaviourDestroy)) {
+                    if (!isDestroyed) b->OnBehaviourDestroy();
+                }
             }
-        }
 
-        bool IsPendingRemoval(MonoBehaviour* behaviour) const noexcept {
-            return std::find(pendingRemove.begin(), pendingRemove.end(), behaviour) != pendingRemove.end();
+            for (std::size_t i = behaviours.size(); i-- > 0; ) {
+                MonoBehaviour* b = behaviours[i].get();
+                if (b && b->IsPendingRemoval()) {
+                    RemoveImmediate(b, false);
+                }
+            }
+
+            isIterating = wasIterating;
+            if (!isIterating && hasPendingRemovals) {
+                FlushPendingRemoves();
+            }
         }
 
         template<typename T>
         T* AddInternal(std::unique_ptr<T>&& behaviour) {
-            if (!behaviour) return nullptr;
+            if (!behaviour || isDestroyed) return nullptr;
 
             behaviour->SetOwner(owner);
             T* raw = behaviour.get();
@@ -123,11 +171,12 @@ namespace World::Behaviours {
             combinedMask |= basePtr->GetOverriddenMask();
 
             behaviours.push_back(std::move(behaviour));
+            isDirtyOrder = true;
 
-            if (isAwoken && basePtr->Has(MonoBehaviour::BehaviourAwake)) {
+            if (AtLeast(lifeState, LifeState::AWOKEN) && basePtr->Has(MonoBehaviour::BehaviourAwake)) {
                 basePtr->OnBehaviourAwake();
             }
-            if (isStarted && basePtr->Has(MonoBehaviour::BehaviourStart)) {
+            if (AtLeast(lifeState, LifeState::STARTED) && basePtr->Has(MonoBehaviour::BehaviourStart)) {
                 basePtr->OnBehaviourStart();
             }
 
@@ -139,13 +188,29 @@ namespace World::Behaviours {
             RebuildCombinedMask();
             if ((combinedMask & flag) == 0) return;
 
+            EnsureOrder();
+
             const bool wasIterating = isIterating;
             isIterating = true;
 
-            for (std::size_t i = 0; i < behaviours.size(); i++) {
-                MonoBehaviour* b = behaviours[i].get();
-                if (b && !IsPendingRemoval(b) && b->Has(flag)) {
-                    fn(*b);
+            if (!HasCustomOrdering()) {
+                const std::size_t count = behaviours.size();
+                for (std::size_t i = 0; i < count; i++) {
+                    MonoBehaviour* b = behaviours[i].get();
+                    if (b && !b->IsPendingRemoval() && b->Has(flag)) {
+                        fn(*b);
+                    }
+                }
+            }
+            else {
+                const std::size_t count = orderIndices.size();
+                for (std::size_t i = 0; i < count; i++) {
+                    const std::size_t index = orderIndices[i];
+                    if (index >= behaviours.size()) continue;
+                    MonoBehaviour* b = behaviours[index].get();
+                    if (b && !b->IsPendingRemoval() && b->Has(flag)) {
+                        fn(*b);
+                    }
                 }
             }
 
@@ -153,6 +218,33 @@ namespace World::Behaviours {
             if (!isIterating) {
                 FlushPendingRemoves();
             }
+        }
+
+        template<typename T, typename Pred>
+        std::vector<T*> CollectMatching(Pred&& pred) const {
+            EnsureOrder();
+            std::vector<T*> result;
+            result.reserve(behaviours.size());
+
+            if (!HasCustomOrdering()) {
+                for (const auto& b : behaviours) {
+                    if (!b) continue;
+                    MonoBehaviour* candidate = b.get();
+                    if (!candidate->IsPendingRemoval() && pred(*candidate)) {
+                        result.push_back(static_cast<T*>(candidate));
+                    }
+                }
+            }
+            else {
+                for (std::size_t index : orderIndices) {
+                    if (index >= behaviours.size() || !behaviours[index]) continue;
+                    MonoBehaviour* candidate = behaviours[index].get();
+                    if (!candidate->IsPendingRemoval() && pred(*candidate)) {
+                        result.push_back(static_cast<T*>(candidate));
+                    }
+                }
+            }
+            return result;
         }
 
     public:
@@ -168,13 +260,17 @@ namespace World::Behaviours {
         T& Add(Args&&... args) {
             auto ptr = std::make_unique<T>(std::forward<Args>(args)...);
             T* raw = AddInternal(std::move(ptr));
+            if (!raw) {
+                assert(false && "Add called on destroyed ObjectBehaviourModel");
+                throw std::runtime_error("Try Add MonoBehaviour when Behaviours is destroyed");
+            }
             return *raw;
         }
 
         template<typename T = MonoBehaviour>
             requires (std::is_base_of_v<MonoBehaviour, T>)
         T* Take(MonoBehaviour* behaviour) {
-            if (!behaviour) return nullptr;
+            if (!behaviour || isDestroyed) return nullptr;
             if (behaviourIndexMap.contains(behaviour)) return static_cast<T*>(behaviour);
 
             std::unique_ptr<MonoBehaviour> owned(behaviour);
@@ -192,7 +288,7 @@ namespace World::Behaviours {
             for (std::size_t index : it->second) {
                 if (index < behaviours.size() && behaviours[index]) {
                     MonoBehaviour* candidate = behaviours[index].get();
-                    if (!IsPendingRemoval(candidate) && candidate->GetId().id == targetId) {
+                    if (!candidate->IsPendingRemoval()) {
                         return static_cast<T*>(candidate);
                     }
                 }
@@ -203,36 +299,67 @@ namespace World::Behaviours {
         template<typename T>
             requires (std::is_base_of_v<MonoBehaviour, T>)
         std::vector<T*> GetAll() const {
-            std::vector<T*> result;
             constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
-            auto it = behavioursByType.find(targetId);
-            if (it == behavioursByType.end()) return result;
+            return CollectMatching<T>([targetId](const MonoBehaviour& b) {
+                return b.GetId().IsA(targetId);
+            });
+        }
 
-            result.reserve(it->second.size());
-            for (std::size_t index : it->second) {
-                if (index < behaviours.size() && behaviours[index]) {
-                    MonoBehaviour* candidate = behaviours[index].get();
-                    if (!IsPendingRemoval(candidate) && candidate->GetId().id == targetId) {
-                        result.push_back(static_cast<T*>(candidate));
-                    }
-                }
-            }
-            return result;
+        std::vector<MonoBehaviour*> GetAll(BehaviourTypeId targetId) const {
+            return CollectMatching<MonoBehaviour>([targetId](const MonoBehaviour& b) {
+                return b.GetId().IsA(targetId);
+            });
         }
 
         template<typename T>
             requires (std::is_base_of_v<MonoBehaviour, T>)
-        bool Has() const {
+        bool Has() const noexcept {
+            return Get<T>() != nullptr;
+        }
+
+        template<typename T>
+            requires (std::is_base_of_v<MonoBehaviour, T>)
+        T* GetExact() const noexcept {
             constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
             auto it = behavioursByType.find(targetId);
-            if (it == behavioursByType.end()) return false;
+            if (it == behavioursByType.end()) return nullptr;
 
             for (std::size_t index : it->second) {
-                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
-                    return true;
+                if (index < behaviours.size() && behaviours[index]) {
+                    MonoBehaviour* candidate = behaviours[index].get();
+                    if (!candidate->IsPendingRemoval() && candidate->GetId().id == targetId) {
+                        return static_cast<T*>(candidate);
+                    }
                 }
             }
-            return false;
+            return nullptr;
+        }
+
+        template<typename T>
+            requires (std::is_base_of_v<MonoBehaviour, T>)
+        std::vector<T*> GetAllExact() const {
+            constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
+            return CollectMatching<T>([targetId](const MonoBehaviour& b) {
+                return b.GetId().id == targetId;
+            });
+        }
+
+        std::vector<MonoBehaviour*> GetAllExact(BehaviourTypeId targetId) const {
+            return CollectMatching<MonoBehaviour>([targetId](const MonoBehaviour& b) {
+                return b.GetId().id == targetId;
+            });
+        }
+
+        template<typename T>
+            requires (std::is_base_of_v<MonoBehaviour, T>)
+        bool HasExact() const noexcept {
+            return GetExact<T>() != nullptr;
+        }
+
+        std::vector<MonoBehaviour*> GetBehaviours() const {
+            return CollectMatching<MonoBehaviour>([](const MonoBehaviour&) {
+                return true;
+            });
         }
 
         void Remove(MonoBehaviour* behaviour) {
@@ -240,12 +367,12 @@ namespace World::Behaviours {
             if (!behaviourIndexMap.contains(behaviour)) return;
 
             if (isIterating) {
-                if (!IsPendingRemoval(behaviour)) {
-                    pendingRemove.push_back(behaviour);
+                if (!behaviour->IsPendingRemoval()) {
+                    behaviour->MarkPendingRemoval();
+                    hasPendingRemovals = true;
                 }
                 return;
             }
-
             RemoveImmediate(behaviour);
         }
 
@@ -253,6 +380,15 @@ namespace World::Behaviours {
             requires (std::is_base_of_v<MonoBehaviour, T>)
         bool Remove() {
             T* target = Get<T>();
+            if (!target) return false;
+            Remove(static_cast<MonoBehaviour*>(target));
+            return true;
+        }
+
+        template<typename T>
+            requires (std::is_base_of_v<MonoBehaviour, T>)
+        bool RemoveExact() {
+            T* target = GetExact<T>();
             if (!target) return false;
             Remove(static_cast<MonoBehaviour*>(target));
             return true;
@@ -273,71 +409,48 @@ namespace World::Behaviours {
         }
 
         void AwakeBehaviours() {
-            if (isAwoken) return;
-            isAwoken = true;
+            if (AtLeast(lifeState, LifeState::AWOKEN)) return;
+            lifeState = LifeState::AWOKEN;
+            isDestroyed = false;
             InvokeForFlag(MonoBehaviour::BehaviourAwake, [](MonoBehaviour& b) { b.OnBehaviourAwake(); });
         }
 
         void StartBehaviours() {
-            if (isStarted) return;
-            isStarted = true;
+            if (isDestroyed || AtLeast(lifeState, LifeState::STARTED)) return;
+            lifeState = LifeState::STARTED;
             InvokeForFlag(MonoBehaviour::BehaviourStart, [](MonoBehaviour& b) { b.OnBehaviourStart(); });
         }
 
         void UpdateBehaviours() {
+            if (isDestroyed || !AtLeast(lifeState, LifeState::STARTED)) return;
             InvokeForFlag(MonoBehaviour::BehaviourUpdate, [](MonoBehaviour& b) { b.OnBehaviourUpdate(); });
         }
 
         void DestroyBehaviours() {
             if (isDestroyed) return;
-            pendingRemove.clear();
-
-            for (auto it = behaviours.rbegin(); it != behaviours.rend(); it++) {
-                if (*it && (*it)->Has(MonoBehaviour::BehaviourDestroy)) {
-                    (*it)->OnBehaviourDestroy();
-                }
-            }
+            InvokeForFlag(MonoBehaviour::BehaviourDestroy, [](MonoBehaviour& b) { b.OnBehaviourDestroy(); });
             isDestroyed = true;
+            lifeState = LifeState::CREATED;
         }
 
-        std::vector<MonoBehaviour*> GetBehaviours() {
-            std::vector<MonoBehaviour*> result;
-            result.reserve(behaviours.size());
-            for (auto& b : behaviours) {
-                if (b && !IsPendingRemoval(b.get())) result.push_back(b.get());
-            }
-            return result;
+        void SetOrdering(General::Ordering::OrderingConfig<BehaviourId> config) {
+            ordering.SetConfig(std::move(config));
+            isDirtyOrder = true;
         }
 
-        template<typename T>
-            requires (std::is_base_of_v<MonoBehaviour, T>)
-        std::vector<T*> GetAllOfType() const {
-            std::vector<T*> result;
-            constexpr BehaviourTypeId targetId = BehaviourType<T>().id;
-            auto it = behavioursByType.find(targetId);
-            if (it == behavioursByType.end()) return result;
-
-            result.reserve(it->second.size());
-            for (std::size_t index : it->second) {
-                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
-                    result.push_back(static_cast<T*>(behaviours[index].get()));
-                }
-            }
-            return result;
+        void AddOrder(BehaviourId identifier) {
+            ordering.AddOrder(identifier);
+            isDirtyOrder = true;
         }
 
-        std::vector<MonoBehaviour*> GetAllOfType(BehaviourTypeId targetId) const {
-            std::vector<MonoBehaviour*> result;
-            auto it = behavioursByType.find(targetId);
-            if (it == behavioursByType.end()) return result;
+        bool RemoveOrder(const BehaviourId& identifier) {
+            if (!ordering.RemoveOrder(identifier)) return false;
+            isDirtyOrder = true;
+            return true;
+        }
 
-            result.reserve(it->second.size());
-            for (std::size_t index : it->second) {
-                if (index < behaviours.size() && behaviours[index] && !IsPendingRemoval(behaviours[index].get())) {
-                    result.push_back(behaviours[index].get());
-                }
-            }
-            return result;
+        const General::Ordering::OrderingConfig<BehaviourId>& GetOrdering() const {
+            return ordering.GetConfig();
         }
     };
 }

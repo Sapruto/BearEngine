@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Models/ObjectModel.h"
+#include "General/Ordering/Orderable.h"
 #include "World/Behaviours/BehaviourTraits.h"
 
 namespace World::Objects {
@@ -8,7 +9,7 @@ namespace World::Objects {
 }
 
 namespace World::Behaviours {
-    class MonoBehaviour {
+    class MonoBehaviour : public General::Ordering::Orderable<BehaviourId> {
     public:
         enum Flags : std::uint32_t {
             None = 0,
@@ -20,6 +21,8 @@ namespace World::Behaviours {
 
     private:
         Objects::Object* owner;
+
+        bool isPendingRemoval = false;
 
     protected:
         BehaviourId id{};
@@ -39,6 +42,9 @@ namespace World::Behaviours {
         bool Has(Flags f) const { return (overridden & f) != 0; }
         std::uint32_t GetOverriddenMask() const { return overridden; }
         BehaviourId GetId() const noexcept { return id; }
+
+        void MarkPendingRemoval() noexcept { isPendingRemoval = true; }
+        bool IsPendingRemoval() const noexcept { return isPendingRemoval; }
     };
 
     template<typename Derived, typename Base = MonoBehaviour>
@@ -79,6 +85,10 @@ namespace World::Behaviours {
             else {
                 return Detail::BehaviourStorage<Derived, Base>::Get();
             }
+        }
+
+        BehaviourId GetIdentifier() const override {
+            return Derived::StaticBehaviourId();
         }
     };
 }
