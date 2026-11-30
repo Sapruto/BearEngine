@@ -3,9 +3,9 @@
 #include <cstdint>
 
 namespace World::Data {
-    using DataId = std::uint64_t;
-    using GenOrIndex = std::uint32_t;
-    using PoolId = std::uint32_t;
+    using DataId = uint64_t;
+    using GenOrIndex = uint32_t;
+    using PoolId = uint32_t;
 
     inline constexpr DataId InvalidDataId = 0;
 

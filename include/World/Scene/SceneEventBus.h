@@ -29,7 +29,7 @@ namespace World::Scene {
             for (auto& e : sceneEvents) {
                 if (!e) continue;
                 SceneEvent* raw = e.get();
-                const std::uint32_t mask = raw->GetOverriddenMask();
+                const uint32_t mask = raw->GetOverriddenMask();
 
                 if (mask & SceneEvent::SceneStart) onStart.push_back(raw);
                 if (mask & SceneEvent::SceneUpdate) onUpdate.push_back(raw);

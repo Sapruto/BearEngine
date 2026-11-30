@@ -14,7 +14,7 @@ namespace World::Objects {
 namespace World::Scene {
     class SceneEvent {
     public:
-        enum Flags : std::uint32_t {
+        enum Flags : uint32_t {
             None = 0,
             SceneAwake = 1u << 1,
             SceneStart = 1u << 2,
@@ -27,7 +27,7 @@ namespace World::Scene {
     protected:
         Scene* scene = nullptr;
         bool enabled = true;
-        std::uint32_t overridden = None;
+        uint32_t overridden = None;
 
     public:
         virtual ~SceneEvent() = default;
@@ -47,7 +47,7 @@ namespace World::Scene {
         void SetEnabled(bool e) { enabled = e; }
 
         bool Has(Flags f) const { return (overridden & f) != 0; }
-        std::uint32_t GetOverriddenMask() const { return overridden; }
+        uint32_t GetOverriddenMask() const { return overridden; }
     };
 
     template<typename Derived>

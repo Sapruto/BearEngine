@@ -11,7 +11,7 @@ namespace World::Objects {
 namespace World::Behaviours {
     class MonoBehaviour : public General::Ordering::Orderable<BehaviourId> {
     public:
-        enum Flags : std::uint32_t {
+        enum Flags : uint32_t {
             None = 0,
             BehaviourAwake = 1u << 0,
             BehaviourStart = 1u << 1,
@@ -26,7 +26,7 @@ namespace World::Behaviours {
 
     protected:
         BehaviourId id{};
-        std::uint32_t overridden = None;
+        uint32_t overridden = None;
 
     public:
         virtual ~MonoBehaviour() = default;
@@ -40,7 +40,7 @@ namespace World::Behaviours {
         virtual void OnBehaviourDestroy() {}
 
         bool Has(Flags f) const { return (overridden & f) != 0; }
-        std::uint32_t GetOverriddenMask() const { return overridden; }
+        uint32_t GetOverriddenMask() const { return overridden; }
         BehaviourId GetId() const noexcept { return id; }
 
         void MarkPendingRemoval() noexcept { isPendingRemoval = true; }

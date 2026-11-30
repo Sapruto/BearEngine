@@ -14,7 +14,7 @@
 namespace World::Behaviours {
     class ObjectBehaviourModel : public Models::ObjectModelT<ObjectBehaviourModel> {
     private:
-        enum class LifeState : std::uint8_t {
+        enum class LifeState : uint8_t {
             CREATED = 0,
             AWOKEN  = 1,
             STARTED = 2
@@ -32,7 +32,7 @@ namespace World::Behaviours {
         std::unordered_map<MonoBehaviour*, std::size_t> behaviourIndexMap;
         std::unordered_map<BehaviourTypeId, std::unordered_set<std::size_t>> behavioursByType;
 
-        std::uint32_t combinedMask = MonoBehaviour::None;
+        uint32_t combinedMask = MonoBehaviour::None;
 
         LifeState lifeState = LifeState::CREATED;
         bool isDestroyed = false;
@@ -42,7 +42,7 @@ namespace World::Behaviours {
         bool hasPendingRemovals = false;
 
         static constexpr bool AtLeast(LifeState current, LifeState threshold) noexcept {
-            return static_cast<std::uint8_t>(current) >= static_cast<std::uint8_t>(threshold);
+            return static_cast<uint8_t>(current) >= static_cast<uint8_t>(threshold);
         }
 
         bool HasCustomOrdering() const noexcept {
