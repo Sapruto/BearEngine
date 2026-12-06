@@ -30,5 +30,10 @@ namespace World::Scene {
         HierarchySystem& GetHierarchy() { return hierarchySystem; }
         SceneEventBus& GetEventBus() { return eventBus; }
         Objects::ObjectStorage& GetObjectStorage() { return objects; }
+
+        const Models::SceneModelStorage& GetModelStorage() const { return sceneModelStorage; }
+        const HierarchySystem& GetHierarchy() const { return hierarchySystem; }
+        const SceneEventBus& GetEventBus() const { return eventBus; }
+        const Objects::ObjectStorage& GetObjectStorage() const { return objects; }
     };
 }

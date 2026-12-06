@@ -50,8 +50,12 @@ namespace World {
             application->DestroySystems();
         }
 
-        Systems::Application* GetApplication() const { return application.get(); }
-        Domains::DomainRoot* GetDomainRoot() const { return domainRoot.get(); }
-        Scene::Theater* GetTheater() const { return theater.get(); }
+        Systems::Application& GetApplication() { return *application; }
+        Domains::DomainRoot& GetDomainRoot() { return *domainRoot; }
+        Scene::Theater& GetTheater() { return *theater; }
+
+        const Systems::Application& GetApplication() const { return *application; }
+        const Domains::DomainRoot& GetDomainRoot() const { return *domainRoot; }
+        const Scene::Theater& GetTheater() const { return *theater; }
     };
 }

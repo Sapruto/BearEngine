@@ -147,5 +147,7 @@ namespace World::Objects {
         }
 
         ObjectActionSignal& GetSignal() { return signal; }
+
+        const std::vector<std::unique_ptr<Object>>& GetObjects() const { return objects; }
     };
 }
