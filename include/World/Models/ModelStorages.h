@@ -107,6 +107,13 @@ namespace World::Models {
                 if (e.ptr) fn(*e.ptr);
             }
         }
+
+        template<typename Fn>
+        void ForEach(Fn&& fn) const {
+            for (auto& e : items) {
+                if (e.ptr) fn(*e.ptr);
+            }
+        }
     };
 
     using ObjectModelStorage = StorageT<IObjectModel>;

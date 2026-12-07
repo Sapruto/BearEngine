@@ -17,11 +17,13 @@ Serializator::Serializator()
     : metaStorage(Meta::GetMetaStorage()) {}
 
 void Serializator::SerializeSceneModels(const World::Models::SceneModelStorage& storage, Archive::IWriteArchive& out) {
-
+    storage.ForEach([](auto& item) {
+        
+    });
 }
 
 void Serializator::SerializeObjects(const World::Objects::ObjectStorage& storage, Archive::IWriteArchive& out) {
-
+    
 }
 
 void Serializator::SerializeHierarchy(const World::HierarchySystem& hierarchy, Archive::IWriteArchive& out) {
