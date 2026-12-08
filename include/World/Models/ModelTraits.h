@@ -1,55 +1,24 @@
 #pragma once
 
+#include "General/TypeGeneration/TypeId.h"
 #include "ModelsFwd.h"
 
-#include <cstdint>
-#include <string_view>
 #include <type_traits>
 
 namespace World::Models {
-    using ModelTypeId = uint64_t;
-
-    namespace Detail {
-        constexpr ModelTypeId HashString(std::string_view str) noexcept {
-            ModelTypeId hash = 14695981039346656037ULL;
-            for (char c : str) {
-                hash ^= static_cast<uint8_t>(c);
-                hash *= 1099511628211ULL;
-            }
-            return hash;
-        }
-
-        template<typename T>
-        constexpr std::string_view RawTypeName() noexcept {
-#if defined(__clang__) || defined(__GNUC__)
-            return __PRETTY_FUNCTION__;
-#elif defined(_MSC_VER)
-            return __FUNCSIG__;
-#else
-#error "Unsupported compiler for compile-time TypeId"
-#endif
-        }
-    }
-
-    template<typename T>
-    constexpr ModelTypeId GetModelTypeId() noexcept {
-        using CleanT = std::remove_cvref_t<T>;
-        return Detail::HashString(Detail::RawTypeName<CleanT>());
-    }
-
     struct IModelTypable {
         virtual ~IModelTypable() = default;
-        virtual ModelTypeId GetTypeId() const noexcept = 0;
+        virtual General::Typing::TypeId GetTypeId() const noexcept = 0;
     };
 
     template<typename BaseInterface, typename IdType>
     class ModelTypable : public BaseInterface {
     public:
-        static constexpr ModelTypeId StaticTypeId() noexcept {
-            return GetModelTypeId<IdType>();
+        static constexpr General::Typing::TypeId StaticTypeId() noexcept {
+            return General::Typing::GetTypeId<IdType>();
         }
 
-        ModelTypeId GetTypeId() const noexcept final {
+        General::Typing::TypeId GetTypeId() const noexcept final {
             return StaticTypeId();
         }
     };

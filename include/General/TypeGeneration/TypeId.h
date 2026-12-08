@@ -4,14 +4,14 @@
 #include <string_view>
 #include <type_traits>
 
-namespace Serialization::Meta {
-    using TypeId = uint64_t;
+namespace General::Typing {
+    using TypeId = std::uint64_t;
 
     namespace Detail {
         constexpr TypeId HashString(std::string_view str) noexcept {
             TypeId hash = 14695981039346656037ULL;
             for (char c : str) {
-                hash ^= static_cast<uint8_t>(c);
+                hash ^= static_cast<std::uint8_t>(c);
                 hash *= 1099511628211ULL;
             }
             return hash;

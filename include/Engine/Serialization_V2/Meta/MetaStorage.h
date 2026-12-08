@@ -1,8 +1,8 @@
 #pragma once
 
-#include "MetaUtilities.h"
+#include "General/TypeGeneration/TypeId.h"
 #include "MetaClass.h"
-#include "MetaConcepts.h"
+#include "ReflectableConcept.h"
 
 #include <unordered_map>
 #include <memory>
@@ -11,11 +11,11 @@
 namespace Serialization::Meta {
     class MetaStorage {
     private:
-        std::unordered_map<TypeId, std::unique_ptr<IMetaClass>> typeToMeta;
+        std::unordered_map<General::Typing::TypeId, std::unique_ptr<IMetaClass>> typeToMeta;
 
         template<typename ClassT>
         MetaClass<ClassT>* FindDesc() {
-            constexpr TypeId targetId = GetTypeId<ClassT>();
+            constexpr General::Typing::TypeId targetId = GetTypeId<ClassT>();
             auto it = typeToMeta.find(targetId);
             return (it != typeToMeta.end()) ? static_cast<MetaClass<ClassT>*>(it->second.get()) : nullptr;
         }
@@ -23,7 +23,7 @@ namespace Serialization::Meta {
     public:
         template<typename ClassT>
         MetaClass<ClassT>& NewDesc() {
-            constexpr TypeId targetId = GetTypeId<ClassT>();
+            constexpr General::Typing::TypeId targetId = GetTypeId<ClassT>();
             auto ptr = std::make_unique<MetaClass<ClassT>>();
             auto& ref = *ptr;
             typeToMeta.insert_or_assign(targetId, std::move(ptr));
@@ -48,7 +48,7 @@ namespace Serialization::Meta {
 
         template<typename ClassT>
         const MetaClass<ClassT>* GetDesc() {
-            constexpr TypeId targetId = GetTypeId<ClassT>();
+            constexpr General::Typing::TypeId targetId = GetTypeId<ClassT>();
             auto it = typeToMeta.find(targetId);
             if (it != typeToMeta.end()) {
                 return static_cast<const MetaClass<ClassT>*>(it->second.get());
@@ -61,7 +61,7 @@ namespace Serialization::Meta {
             return nullptr;
         }
 
-        const IMetaClass* GetDesc(TypeId targetId) const {
+        const IMetaClass* GetDesc(General::Typing::TypeId targetId) const {
             auto it = typeToMeta.find(targetId);
             return (it != typeToMeta.end()) ? it->second.get() : nullptr;
         }

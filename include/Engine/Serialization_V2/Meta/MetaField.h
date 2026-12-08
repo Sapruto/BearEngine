@@ -1,6 +1,6 @@
 #pragma once
 
-#include "MetaUtilities.h"
+#include "General/TypeGeneration/TypeId.h"
 #include "MetaFieldTags.h"
 
 #include <cstdint>
@@ -10,9 +10,9 @@ namespace Serialization::Meta {
     struct IField {
         std::string_view name;
         std::uintptr_t offset = 0;
-        TypeId typeId;
+        General::Typing::TypeId typeId;
 
-        IField(std::string_view n, std::uintptr_t off, TypeId id)
+        IField(std::string_view n, std::uintptr_t off, General::Typing::TypeId id)
             : name(n), offset(off), typeId(id) {}
         virtual ~IField() = default;
 
@@ -20,7 +20,7 @@ namespace Serialization::Meta {
         virtual const void* GetPtr(const void* obj) const = 0;
 
         virtual const FieldTag& GetTag() const noexcept = 0;
-        virtual TypeId GetTagTypeId() const noexcept = 0;
+        virtual General::Typing::TypeId GetTagTypeId() const noexcept = 0;
     };
 
     template<typename ClassT, typename FieldT, FieldTaggable TagT = DefaultFieldTag>
@@ -29,7 +29,7 @@ namespace Serialization::Meta {
         TagT tag;
 
         Field(FieldT ClassT::* p, std::string_view n, TagT t)
-            : IField(n, CalcOffset(p), GetTypeId<FieldT>()),
+            : IField(n, CalcOffset(p), General::Typing::GetTypeId<FieldT>()),
             ptr(p),
             tag(std::move(t)) {}
 
@@ -54,6 +54,6 @@ namespace Serialization::Meta {
         }
 
         const FieldTag& GetTag() const noexcept override { return tag; }
-        TypeId GetTagTypeId() const noexcept override { return GetTypeId<TagT>(); }
+        General::Typing::TypeId GetTagTypeId() const noexcept override { return General::Typing::GetTypeId<TagT>(); }
     };
 }
