@@ -1,5 +1,6 @@
 #pragma once
 
+#include "General/TypeGeneration/TypeId.h"
 #include "ModelTraits.h"
 #include "ModelsFwd.h"
 
@@ -13,29 +14,29 @@
 namespace World::Models {
     template<typename T>
     concept HasStaticTypeId = requires {
-        { T::StaticTypeId() } -> std::convertible_to<ModelTypeId>;
+        { T::StaticTypeId() } -> std::convertible_to<General::Typing::TypeId>;
     };
 
     template<typename BaseClass>
     class StorageT {
     public:
         struct Entry {
-            ModelTypeId id = 0;
+            General::Typing::TypeId id = 0;
             std::unique_ptr<BaseClass> ptr;
         };
 
     private:
         std::vector<Entry> items;
 
-        Entry* Find(ModelTypeId id) noexcept {
+        Entry* Find(General::Typing::TypeId id) noexcept {
             auto it = std::lower_bound(items.begin(), items.end(), id,
-                [](const Entry& e, ModelTypeId v) { return e.id < v; });
+                [](const Entry& e, General::Typing::TypeId v) { return e.id < v; });
             return (it != items.end() && it->id == id) ? &*it : nullptr;
         }
 
-        const Entry* Find(ModelTypeId id) const noexcept {
+        const Entry* Find(General::Typing::TypeId id) const noexcept {
             auto it = std::lower_bound(items.begin(), items.end(), id,
-                [](const Entry& e, ModelTypeId v) { return e.id < v; });
+                [](const Entry& e, General::Typing::TypeId v) { return e.id < v; });
             return (it != items.end() && it->id == id) ? &*it : nullptr;
         }
 
@@ -43,10 +44,10 @@ namespace World::Models {
         template<typename Derived, typename... Args>
             requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         bool Emplace(Args&&... args) {
-            const ModelTypeId id = static_cast<ModelTypeId>(Derived::StaticTypeId());
+            const General::Typing::TypeId id = static_cast<General::Typing::TypeId>(Derived::StaticTypeId());
 
             auto it = std::lower_bound(items.begin(), items.end(), id,
-                [](const Entry& e, ModelTypeId v) { return e.id < v; });
+                [](const Entry& e, General::Typing::TypeId v) { return e.id < v; });
 
             if (it != items.end() && it->id == id) {
                 if (it->ptr) return false;
@@ -61,7 +62,7 @@ namespace World::Models {
         template<typename Derived>
             requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         Derived* Get() noexcept {
-            const ModelTypeId id = static_cast<ModelTypeId>(Derived::StaticTypeId());
+            const General::Typing::TypeId id = static_cast<General::Typing::TypeId>(Derived::StaticTypeId());
             if (Entry* e = Find(id)) return static_cast<Derived*>(e->ptr.get());
             return nullptr;
         }
@@ -69,7 +70,7 @@ namespace World::Models {
         template<typename Derived>
             requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         const Derived* Get() const noexcept {
-            constexpr ModelTypeId id = Derived::StaticTypeId();
+            constexpr General::Typing::TypeId id = Derived::StaticTypeId();
             if (const Entry* e = Find(id)) return static_cast<const Derived*>(e->ptr.get());
             return nullptr;
         }
@@ -78,7 +79,7 @@ namespace World::Models {
             return items;
         }
 
-        BaseClass* GetById(ModelTypeId id) noexcept {
+        BaseClass* GetById(General::Typing::TypeId id) noexcept {
             if (Entry* e = Find(id)) return e->ptr.get();
             return nullptr;
         }
@@ -86,13 +87,13 @@ namespace World::Models {
         template<typename Derived>
             requires (std::is_base_of_v<BaseClass, Derived> && HasStaticTypeId<Derived>)
         bool Remove() {
-            constexpr ModelTypeId id = Derived::StaticTypeId();
+            constexpr General::Typing::TypeId id = Derived::StaticTypeId();
             return RemoveById(id);
         }
 
-        bool RemoveById(ModelTypeId id) {
+        bool RemoveById(General::Typing::TypeId id) {
             auto it = std::lower_bound(items.begin(), items.end(), id,
-                [](const Entry& e, ModelTypeId v) { return e.id < v; });
+                [](const Entry& e, General::Typing::TypeId v) { return e.id < v; });
 
             if (it != items.end() && it->id == id) {
                 items.erase(it);

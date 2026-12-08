@@ -1,64 +1,49 @@
 #include "Engine/Serialization_V2/Parsing/Serialization/Serializator.h"
-
 #include "Engine/Serialization_V2/Meta/MetaStorage.h"
+#include "Engine/Serialization_V2/Meta/ReflectableContext.h"
 #include "Engine/Serialization_V2/Archive/Base/IWriteArchive.h"
 #include "Engine/Serialization_V2/Parsing/Keys.h"
-#include "Domains/Core/DomainRoot.h"
-#include "Systems/Core/Application.h"
-#include "World/Hierarchy/HierarchySystem.h"
-#include "World/Objects/ObjectStorage.h"
-#include "World/Scene/Scene.h"
-#include "World/Scene/SceneEventBus.h"
-#include "World/WorldLoop.h"
+#include "World/Topology/TopologyContext.h"
 
 using namespace Serialization::Parsing;
 
 Serializator::Serializator()
     : metaStorage(Meta::GetMetaStorage()) {}
 
-void Serializator::SerializeSceneModels(const World::Models::SceneModelStorage& storage, Archive::IWriteArchive& out) {
-    storage.ForEach([](auto& item) {
-        
-    });
-}
+void Serializator::SerializeArea(const World::Topology::MonitoredArea& area, Archive::IWriteArchive& out) {
+    const auto& reflectables = Meta::ReflectableContext::Get();
+    const auto& nodes = area.GetNodes();
 
-void Serializator::SerializeObjects(const World::Objects::ObjectStorage& storage, Archive::IWriteArchive& out) {
-    
-}
-
-void Serializator::SerializeHierarchy(const World::HierarchySystem& hierarchy, Archive::IWriteArchive& out) {
-
-}
-
-void Serializator::SerializeEvents(const World::Scene::SceneEventBus& events, Archive::IWriteArchive& out) {
-
-}
-
-void Serializator::SerializeDomains(const Domains::DomainRoot& domains, Archive::IWriteArchive& out) {
-
-}
-
-void Serializator::SerializeApplication(const Systems::Application& application, Archive::IWriteArchive& out) {
-
-}
-
-void Serializator::SerializeSceneData(const World::Scene::Scene& scene, Archive::IWriteArchive& out) {
-    SerializeSceneModels(scene.GetModelStorage(), out);
-    SerializeObjects(scene.GetObjectStorage(), out);
-    SerializeHierarchy(scene.GetHierarchy(), out);
-    SerializeEvents(scene.GetEventBus(), out);
-}
-
-void Serializator::SerializeWorldData(const World::WorldLoop& world, Archive::IWriteArchive& out) {
-    SerializeApplication(world.GetApplication(), out);
-    SerializeDomains(world.GetDomainRoot(), out);
-}
-
-void Serializator::SerializeScene(const World::WorldLoop& world, const World::Scene::Scene& scene, Archive::IWriteArchive& out) {
     out.BeginObject(Keys::SCENE);
 
-    SerializeSceneData(scene, out);
-    SerializeWorldData(world, out);
+    out.BeginArray(Keys::TOPOLOGY, nodes.size());
+    for (const auto& node : nodes) {
+        out.BeginObject();
+        out.Write(Keys::NODE_ID, node.id);
+        out.Write(Keys::TYPE_ID, node.typeId);
+        out.WriteArray(Keys::PARENTS, node.parents);
+        out.WriteArray(Keys::CHILDREN, node.childrens);
+        out.EndObject();
+    }
+    out.EndArray();
+
+    out.BeginArray(Keys::OBJECTS);
+    for (const auto& node : nodes) {
+        const auto* meta = metaStorage.GetDesc(node.typeId);
+        if (!meta) continue;
+
+        const auto* instances = reflectables.GetInstances(meta);
+        if (!instances || std::ranges::find(*instances, node.instance) == instances->end()) {
+            continue;
+        }
+
+        out.BeginObject();
+        out.Write(Keys::NODE_ID, node.id);
+        out.Write(Keys::CLASS_NAME, meta->className);
+        SerializeFields(node.instance, *meta, out);
+        out.EndObject();
+    }
+    out.EndArray();
 
     out.EndObject();
 }
