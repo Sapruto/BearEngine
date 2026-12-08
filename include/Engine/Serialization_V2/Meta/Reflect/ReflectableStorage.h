@@ -1,6 +1,6 @@
 #pragma once
 
-#include "MetaClass.h"
+#include "../Classes/IClass.h"
 
 #include <unordered_map>
 #include <vector>

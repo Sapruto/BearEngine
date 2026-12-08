@@ -1,7 +1,9 @@
 #pragma once
 
-#include "MetaFieldTags.h"
-#include "MetaField.h"
+#include "IClass.h"
+#include "../Fields/FieldTags.h"
+#include "../Fields/IField.h"
+#include "../Fields/Field.h"
 
 #include <string_view>
 #include <algorithm>
@@ -9,15 +11,6 @@
 #include <memory>
 
 namespace Serialization::Meta {
-    class IMetaClass {
-    public:
-        std::string_view className;
-
-        IMetaClass(std::string_view name)
-            : className(name) {}
-        virtual ~IMetaClass() = default;
-    };
-
     template<typename ClassT>
     class MetaClass final : public IMetaClass {
     private:
@@ -69,7 +62,7 @@ namespace Serialization::Meta {
             return *this;
         }
 
-        const std::vector<std::unique_ptr<IField>>& GetFields() const noexcept {
+        const std::vector<std::unique_ptr<IField>>& GetFields() const override {
             return fields;
         }
 
@@ -81,7 +74,7 @@ namespace Serialization::Meta {
                 return f->name == fieldName;
             });
 
-            if (it == fields.end() || (*it)->typeId != GetTypeId<RawT>()) {
+            if (it == fields.end() || (*it)->typeId != General::Typing::GetTypeId<RawT>()) {
                 return false;
             }
 

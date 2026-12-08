@@ -1,9 +1,9 @@
 #pragma once
 
-#include<algorithm>
-#include<type_traits>
-#include<utility>
-#include<vector>
+#include <algorithm>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace World::Signals {
     template<typename Signature> class Delegate;

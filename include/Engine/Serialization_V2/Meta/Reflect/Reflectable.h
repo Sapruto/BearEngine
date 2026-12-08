@@ -1,7 +1,7 @@
 #pragma once
 
-#include "MetaClass.h"
-#include "MetaStorage.h"
+#include "../Classes/IClass.h"
+#include "../MetaStorage.h"
 #include "ReflectableContext.h"
 #include "ReflectableConcept.h"
 

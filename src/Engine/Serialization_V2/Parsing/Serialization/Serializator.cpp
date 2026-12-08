@@ -1,33 +1,36 @@
 #include "Engine/Serialization_V2/Parsing/Serialization/Serializator.h"
+#include "Engine/Serialization_V2/Meta/Classes/IClass.h"
 #include "Engine/Serialization_V2/Meta/MetaStorage.h"
-#include "Engine/Serialization_V2/Meta/ReflectableContext.h"
+#include "Engine/Serialization_V2/Meta/Reflect/ReflectableContext.h"
 #include "Engine/Serialization_V2/Archive/Base/IWriteArchive.h"
 #include "Engine/Serialization_V2/Parsing/Keys.h"
-#include "World/Topology/TopologyContext.h"
+#include "World/Topology/MonitoredArea.h"
 
 using namespace Serialization::Parsing;
 
 Serializator::Serializator()
     : metaStorage(Meta::GetMetaStorage()) {}
 
+void Serializator::SerializeFields(void* instance, const Meta::IMetaClass& meta, Archive::IWriteArchive& out) {
+    out.BeginObject(Keys::FIELDS);
+    for (const auto& field : meta.GetFields()) {
+        translator.WriteField(instance, *field, out);
+    }
+    out.EndObject();
+}
+
 void Serializator::SerializeArea(const World::Topology::MonitoredArea& area, Archive::IWriteArchive& out) {
     const auto& reflectables = Meta::ReflectableContext::Get();
     const auto& nodes = area.GetNodes();
 
-    out.BeginObject(Keys::SCENE);
+    struct ReflectableEntry {
+        const World::Topology::TopologyNode* node;
+        const Meta::IMetaClass* meta;
+    };
 
-    out.BeginArray(Keys::TOPOLOGY, nodes.size());
-    for (const auto& node : nodes) {
-        out.BeginObject();
-        out.Write(Keys::NODE_ID, node.id);
-        out.Write(Keys::TYPE_ID, node.typeId);
-        out.WriteArray(Keys::PARENTS, node.parents);
-        out.WriteArray(Keys::CHILDREN, node.childrens);
-        out.EndObject();
-    }
-    out.EndArray();
+    std::vector<ReflectableEntry> validObjects;
+    validObjects.reserve(nodes.size());
 
-    out.BeginArray(Keys::OBJECTS);
     for (const auto& node : nodes) {
         const auto* meta = metaStorage.GetDesc(node.typeId);
         if (!meta) continue;
@@ -37,10 +40,39 @@ void Serializator::SerializeArea(const World::Topology::MonitoredArea& area, Arc
             continue;
         }
 
-        out.BeginObject();
-        out.Write(Keys::NODE_ID, node.id);
-        out.Write(Keys::CLASS_NAME, meta->className);
-        SerializeFields(node.instance, *meta, out);
+        validObjects.push_back({&node, meta});
+    }
+
+    out.BeginObject(Keys::SCENE);
+
+    out.BeginArray(Keys::TOPOLOGY, nodes.size());
+    for (const auto& node : nodes) {
+        out.BeginObject(Keys::OBJECT);
+        out.WriteUInt64(Keys::NODE_ID, node.id);
+        out.WriteUInt64(Keys::TYPE_ID, node.typeId);
+
+        out.BeginArray(Keys::PARENTS, node.parents.size());
+        for (const auto& p : node.parents) {
+            out.WriteUInt64(Keys::PARENT, p);
+        }
+        out.EndArray();
+
+        out.BeginArray(Keys::CHILDREN, node.childrens.size());
+        for (const auto& c : node.childrens) {
+            out.WriteUInt64(Keys::CHILD, c);
+        }
+        out.EndArray();
+
+        out.EndObject();
+    }
+    out.EndArray();
+
+    out.BeginArray(Keys::OBJECTS, validObjects.size());
+    for (const auto& [node, meta] : validObjects) {
+        out.BeginObject(Keys::OBJECT);
+        out.WriteUInt64(Keys::NODE_ID, node->id);
+        out.WriteString(Keys::CLASS_NAME, meta->GetClassName());
+        SerializeFields(node->instance, *meta, out);
         out.EndObject();
     }
     out.EndArray();

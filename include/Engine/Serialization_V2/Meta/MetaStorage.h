@@ -1,8 +1,9 @@
 #pragma once
 
 #include "General/TypeGeneration/TypeId.h"
-#include "MetaClass.h"
-#include "ReflectableConcept.h"
+#include "Classes/IClass.h"
+#include "Classes/Class.h"
+#include "Reflect/ReflectableConcept.h"
 
 #include <unordered_map>
 #include <memory>
@@ -15,7 +16,7 @@ namespace Serialization::Meta {
 
         template<typename ClassT>
         MetaClass<ClassT>* FindDesc() {
-            constexpr General::Typing::TypeId targetId = GetTypeId<ClassT>();
+            constexpr General::Typing::TypeId targetId = General::Typing::GetTypeId<ClassT>();
             auto it = typeToMeta.find(targetId);
             return (it != typeToMeta.end()) ? static_cast<MetaClass<ClassT>*>(it->second.get()) : nullptr;
         }
@@ -23,7 +24,7 @@ namespace Serialization::Meta {
     public:
         template<typename ClassT>
         MetaClass<ClassT>& NewDesc() {
-            constexpr General::Typing::TypeId targetId = GetTypeId<ClassT>();
+            constexpr General::Typing::TypeId targetId = General::Typing::GetTypeId<ClassT>();
             auto ptr = std::make_unique<MetaClass<ClassT>>();
             auto& ref = *ptr;
             typeToMeta.insert_or_assign(targetId, std::move(ptr));
@@ -42,13 +43,12 @@ namespace Serialization::Meta {
         MetaClass<ClassT>& Register() {
             auto& desc = NewDesc<ClassT>();
             ClassT::Reflect(ReflectTag{}, desc);
-            desc.Apply();
             return desc;
         }
 
         template<typename ClassT>
         const MetaClass<ClassT>* GetDesc() {
-            constexpr General::Typing::TypeId targetId = GetTypeId<ClassT>();
+            constexpr General::Typing::TypeId targetId = General::Typing::GetTypeId<ClassT>();
             auto it = typeToMeta.find(targetId);
             if (it != typeToMeta.end()) {
                 return static_cast<const MetaClass<ClassT>*>(it->second.get());
