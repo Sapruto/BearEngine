@@ -1,6 +1,6 @@
-#include "Aspects/Tags/Tag.h"
+#include "Addons/Tags/Tag.h"
 
-#include "Aspects/Tags/TagLibrary.h"
+#include "Addons/Tags/TagLibrary.h"
 
 Tag::Tag(const TagLibrary& newTag) : tag(newTag) {}
 

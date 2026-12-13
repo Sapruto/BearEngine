@@ -2,29 +2,19 @@
 
 #include "../../Meta/MetaStorage.h"
 #include "../../Archive/Base/IReadArchive.h"
-#include "../Keys.h"
-#include "World/Scene/Scene.h"
-
-#include <memory>
+#include "World/Topology/MonitoredArea.h"
 
 namespace Serialization::Parsing {
     class Deserializator {
     private:
         Meta::MetaStorage& metaStorage;
 
+        void DeserializeFields(void* instance, const Meta::IMetaClass& meta, Archive::IReadArchive& in);
+
     public:
         Deserializator() : metaStorage(Meta::GetMetaStorage()) {}
         ~Deserializator() = default;
 
-        std::unique_ptr<World::Scene::Scene> DeserializeScene(Archive::IReadArchive& archive) {
-            archive.BeginObject(Keys::SCENE);
-
-            std::string_view nextKey;
-            while (archive.NextKey(nextKey)) {
-                
-            }
-
-            archive.EndObject();
-        }
+        void DeserializeArea(World::Topology::MonitoredArea& targetArea, Archive::IReadArchive& in);
     };
 }

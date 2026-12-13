@@ -1,7 +1,8 @@
 #pragma once
 
 #include "General/TypeGeneration/TypeId.h"
-#include "ModelTraits.h"
+#include "ObjectModel.h"
+#include "SceneModel.h"
 #include "ModelsFwd.h"
 
 #include <algorithm>

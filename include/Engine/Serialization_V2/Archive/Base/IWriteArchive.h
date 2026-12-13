@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <string_view>
+#include <vector>
 
 namespace Serialization::Archive {
     class IWriteArchive {
@@ -22,5 +23,7 @@ namespace Serialization::Archive {
 
         virtual void BeginArray(std::string_view key, size_t count) = 0;
         virtual void EndArray() = 0;
+
+        virtual std::vector<std::byte> SaveToBytes() const = 0;
     };
 }

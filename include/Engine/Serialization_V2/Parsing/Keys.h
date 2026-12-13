@@ -3,7 +3,7 @@
 #include <string_view>
 
 namespace Serialization::Keys {
-    inline constexpr std::string_view SCENE = "scene";
+    inline constexpr std::string_view WORLD_STATE = "world_state";
     inline constexpr std::string_view TOPOLOGY = "topology";
     inline constexpr std::string_view OBJECTS = "objects";
     inline constexpr std::string_view OBJECT = "object";

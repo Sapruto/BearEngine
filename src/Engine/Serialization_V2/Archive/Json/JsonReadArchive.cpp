@@ -188,3 +188,11 @@ void JsonReadArchive::EndArray() {
         impl->stack.pop_back();
     }
 }
+
+bool JsonReadArchive::LoadFromBytes(std::span<const std::byte> data) {
+    const std::string_view json(
+        reinterpret_cast<const char*>(data.data()),
+        data.size()
+    );
+    return Parse(json);
+}

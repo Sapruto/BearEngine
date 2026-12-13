@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <span>
 
 namespace Serialization::Archive {
     class IReadArchive {
@@ -24,5 +25,7 @@ namespace Serialization::Archive {
 
         virtual bool BeginArray(std::string_view key, size_t& outCount) = 0;
         virtual void EndArray() = 0;
+
+        virtual bool LoadFromBytes(std::span<const std::byte> data) = 0;
     };
 }

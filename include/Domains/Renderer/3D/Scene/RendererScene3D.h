@@ -20,7 +20,7 @@ class Transform3D;
 class Window;
 
 namespace Renderer::R3D {
-    class RendererScene3D : public IRendererScene<Renderable3D>, public Systems::HasRequired {
+    class RendererScene3D : public IRendererScene<Renderable3D>, public Systems::HasRequired<TimeSystem> {
     private:
         RHI::Handles::RenderTargetHandle renderTarget{};
 
@@ -46,7 +46,6 @@ namespace Renderer::R3D {
     public:
         RendererScene3D() {
             context = std::make_unique<RenderContext3D>();
-            GetRequire()->AddSystemByType<TimeSystem>();
         }
         ~RendererScene3D() = default;
 
@@ -107,11 +106,11 @@ namespace Renderer::R3D {
         }
         void ClearLights() { lights.clear(); isDirty = true; }
 
-        void AddByObject(Object* gameObject) override {
+        void AddByObject(World::Objects::Object* gameObject) override {
             Renderable3D* r = gameObject->GetComponentOfType<Renderable3D>();
             if (r) RegisterRenderable(r);
         }
-        void RemoveByObject(Object* gameObject) override {
+        void RemoveByObject(World::Objects::Object* gameObject) override {
             Renderable3D* r = gameObject->GetComponentOfType<Renderable3D>();
             if (r) UnregisterRenderable(r);
         }

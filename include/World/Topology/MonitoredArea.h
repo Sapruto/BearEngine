@@ -55,7 +55,9 @@ namespace World::Topology {
             nodes.push_back(TopologyNode{
                 .id = newId,
                 .typeId = typeId,
-                .instance = instance
+                .instance = instance,
+                .parents = {},
+                .childrens = {}
             });
             idToIndex.emplace(newId, index);
             return newId;

@@ -4,6 +4,7 @@
 #include "Engine/Serialization_V2/Meta/Reflect/ReflectableContext.h"
 #include "Engine/Serialization_V2/Archive/Base/IWriteArchive.h"
 #include "Engine/Serialization_V2/Parsing/Keys.h"
+#include "Engine/Serialization_V2/Parsing/Translation/TranslationContext.h"
 #include "World/Topology/MonitoredArea.h"
 
 using namespace Serialization::Parsing;
@@ -12,6 +13,8 @@ Serializator::Serializator()
     : metaStorage(Meta::GetMetaStorage()) {}
 
 void Serializator::SerializeFields(void* instance, const Meta::IMetaClass& meta, Archive::IWriteArchive& out) {
+    FieldTranslator& translator = TranslationContext::GetFieldTranslator();
+
     out.BeginObject(Keys::FIELDS);
     for (const auto& field : meta.GetFields()) {
         translator.WriteField(instance, *field, out);
@@ -43,7 +46,7 @@ void Serializator::SerializeArea(const World::Topology::MonitoredArea& area, Arc
         validObjects.push_back({&node, meta});
     }
 
-    out.BeginObject(Keys::SCENE);
+    out.BeginObject(Keys::WORLD_STATE);
 
     out.BeginArray(Keys::TOPOLOGY, nodes.size());
     for (const auto& node : nodes) {

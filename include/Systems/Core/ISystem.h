@@ -19,8 +19,7 @@ namespace Systems {
 
     template<typename T>
     concept NamedSystemType =
-        std::derived_from<T, ISystem> &&
-        requires{ { T::GetSystemNameStatic() } -> std::convertible_to<std::string_view>; };
+        requires { { T::GetSystemNameStatic() } -> std::convertible_to<std::string_view>; };
 
     template<NamedSystemType T>
     std::string_view GetNameFromType() {

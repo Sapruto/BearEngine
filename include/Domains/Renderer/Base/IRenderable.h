@@ -1,8 +1,8 @@
 #pragma once
 
-#include "World/Components/Component.h"
+#include "World/Behaviours/MonoBehaviour.h"
 
-class IRenderable : public Component {
+class IRenderable : public World::Behaviours::MonoBehaviour {
 protected:
     bool isActive{true};
 

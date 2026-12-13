@@ -38,5 +38,7 @@ namespace Serialization::Archive {
 
         std::string ToString(bool pretty = true) const;
         bool SaveToFile(const std::string& filePath, bool pretty = true) const;
+
+        std::vector<std::byte> SaveToBytes() const override;
     };
 }

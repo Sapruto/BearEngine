@@ -39,5 +39,7 @@ namespace Serialization::Archive {
 
         bool BeginArray(std::string_view key, size_t& outCount) override;
         void EndArray() override;
+
+        bool LoadFromBytes(std::span<const std::byte> data) override;
     };
 }

@@ -241,11 +241,11 @@ namespace Serialization::Parsing {
 
             CodecKey key{General::Typing::GetTypeId<CleanT>(), General::Typing::GetTypeId<TagT>()};
             codecs[key] = FieldCodec{
-                .write = [](std::string_view name, const void* ptr, const Meta::FieldTag& rawTag, const FieldTranslator& tr, Archive::IWriteArchive& out) {
+                .write = [](std::string_view name, const void* ptr, [[maybe_unused]] const Meta::FieldTag& rawTag, const FieldTranslator& tr, Archive::IWriteArchive& out) {
                     const auto& val = *static_cast<const CleanT*>(ptr);
                     Detail::DefaultCodecImpl<CleanT>::Write(name, val, tr, out);
                 },
-                .read = [](std::string_view name, void* ptr, const Meta::FieldTag& rawTag, const FieldTranslator& tr, Archive::IReadArchive& in) {
+                .read = [](std::string_view name, void* ptr, [[maybe_unused]] const Meta::FieldTag& rawTag, const FieldTranslator& tr, Archive::IReadArchive& in) {
                     auto& val = *static_cast<CleanT*>(ptr);
                     Detail::DefaultCodecImpl<CleanT>::Read(name, val, tr, in);
                 }

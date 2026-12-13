@@ -1,7 +1,5 @@
 #pragma once
 
-#include "../FieldTranslation/FieldTranslator.h"
-
 namespace Serialization {
     namespace Meta {
         class IMetaClass;
@@ -24,7 +22,6 @@ namespace Serialization::Parsing {
     class Serializator {
     private:
         Meta::MetaStorage& metaStorage;
-        FieldTranslator translator;
 
         void SerializeFields(void* instance, const Meta::IMetaClass& meta, Archive::IWriteArchive& out);
 

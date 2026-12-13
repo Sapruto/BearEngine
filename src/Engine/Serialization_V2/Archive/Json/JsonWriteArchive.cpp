@@ -147,3 +147,9 @@ bool JsonWriteArchive::SaveToFile(const std::string& filePath, bool pretty) cons
     file.write(json.data(), static_cast<std::streamsize>(json.size()));
     return file.good();
 }
+
+std::vector<std::byte> JsonWriteArchive::SaveToBytes() const {
+    const std::string json = ToString(true);
+    const auto* begin = reinterpret_cast<const std::byte*>(json.data());
+    return std::vector<std::byte>(begin, begin + json.size());
+}
