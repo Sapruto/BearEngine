@@ -7,9 +7,9 @@
 using namespace Transform;
 
 Transform3D::Transform3D()
-    : fieldPosition("fieldPosition", Vector3f::Zero())
-    , fieldScale("fieldScale", Vector3f::One())
-    , fieldRotation("fieldRotation", Quaternionf::Identity())
+    : fieldPosition(Vector3f::Zero())
+    , fieldScale(Vector3f::One())
+    , fieldRotation(Quaternionf::Identity())
     , isDirty(true)
 {
     cachedMatrix = Matrix4x4f::Identity();
@@ -19,7 +19,7 @@ void Transform3D::Rotate(float pitch, float yaw, float roll) {
     Quaternionf qx = Quaternionf::CreateRotation(pitch, Vector3f(1, 0, 0));
     Quaternionf qy = Quaternionf::CreateRotation(yaw, Vector3f(0, 1, 0));
     Quaternionf qz = Quaternionf::CreateRotation(roll, Vector3f(0, 0, 1));
-    fieldRotation = (qz * qy * qx * fieldRotation.GetValue()).Normalized();
+    fieldRotation = (qz * qy * qx * fieldRotation).Normalized();
     isDirty = true;
 }
 
@@ -126,9 +126,9 @@ Quaternionf Transform3D::GetGlobalRotation() const {
     return Quaternionf::CreateFromMatrix(m);
 }
 
-const Vector3f& Transform3D::GetLocalPosition() const { return fieldPosition.GetValue(); }
-const Vector3f& Transform3D::GetLocalScale() const    { return fieldScale.GetValue(); }
-const Quaternionf& Transform3D::GetLocalRotation() const { return fieldRotation.GetValue(); }
+const Vector3f& Transform3D::GetLocalPosition() const { return fieldPosition; }
+const Vector3f& Transform3D::GetLocalScale() const    { return fieldScale; }
+const Quaternionf& Transform3D::GetLocalRotation() const { return fieldRotation; }
 
 void Transform3D::SetLocalPosition(const Vector3f& p) {
     fieldPosition = p;
@@ -146,8 +146,8 @@ void Transform3D::SetLocalRotation(const Quaternionf& r) {
 }
 
 void Transform3D::SetGlobalPositionAsLocal(const Vector3f& p, bool considerParents) {
-    Quaternionf lr = fieldRotation.GetValue();
-    Vector3f   ls = fieldScale.GetValue();
+    Quaternionf lr = fieldRotation;
+    Vector3f   ls = fieldScale;
     Vector3f   lp = p;
 
     if (considerParents) {

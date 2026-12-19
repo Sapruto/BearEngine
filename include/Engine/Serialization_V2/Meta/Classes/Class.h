@@ -25,10 +25,11 @@ namespace Serialization::Meta {
             return *this;
         }
 
-        template<typename FieldT, FieldTaggable TagT = DefaultFieldTag>
-        MetaClass& AddField(FieldT ClassT::* field, std::string_view name, TagT tag = TagT{}) {
+        template<typename FieldT, typename BaseT, FieldTaggable TagT = DefaultFieldTag>
+            requires std::is_base_of_v<BaseT, ClassT>
+        MetaClass& AddField(FieldT BaseT::* field, std::string_view name, TagT tag = TagT{}) {
             fields.push_back(std::make_unique<Field<ClassT, FieldT, TagT>>(
-                field, name, std::move(tag)
+                static_cast<FieldT ClassT::*>(field), name, std::move(tag)
             ));
             return *this;
         }

@@ -181,4 +181,7 @@ struct BaseVectorAlias : BaseVector<Derived, T, Count> {
     using Base::MoveTowards;
     using Base::ToString;
     using Base::FromString;
+
+    using Base::Magnitude;
+    using Base::SqrMagnitude;
 };

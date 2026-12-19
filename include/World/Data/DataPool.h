@@ -116,7 +116,29 @@ namespace World::Data {
             return &allData[slot.denseIndex];
         }
 
+        DataT* GetDataPtrConst(DataId id) const {
+            const GenOrIndex slotIdx = GetIndex(id);
+            const GenOrIndex gen = GetGen(id);
+
+            if (slotIdx >= slots.size()) return nullptr;
+
+            const Slot& slot = slots[slotIdx];
+            if (!slot.isAlive || slot.generation != gen) return nullptr;
+
+            return &allData[slot.denseIndex];
+        }
+
         DataT* GetDataPtr(const DataContainer& container) {
+            const PoolId myPoolId = GetPoolId();
+            for (const DataKey& key : container.dataIds) {
+                if (key.poolId == myPoolId) {
+                    return GetDataPtr(key.dataId);
+                }
+            }
+            return nullptr;
+        }
+
+        DataT* GetDataPtrConst(const DataContainer& container) const {
             const PoolId myPoolId = GetPoolId();
             for (const DataKey& key : container.dataIds) {
                 if (key.poolId == myPoolId) {
