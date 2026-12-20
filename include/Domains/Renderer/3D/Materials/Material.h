@@ -1,10 +1,9 @@
 #pragma once
 
 #include "MaterialType.h"
-#include "Engine/Serialization/SerializeField.h"
 
 namespace Renderer::R3D::Materials {
-    class Material : SerializeField::ISerializable {
+    class Material {
     private:
         MaterialType type;
 

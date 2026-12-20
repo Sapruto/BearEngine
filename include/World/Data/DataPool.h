@@ -116,7 +116,7 @@ namespace World::Data {
             return &allData[slot.denseIndex];
         }
 
-        DataT* GetDataPtrConst(DataId id) const {
+        const DataT* GetDataPtrConst(DataId id) const {
             const GenOrIndex slotIdx = GetIndex(id);
             const GenOrIndex gen = GetGen(id);
 
@@ -138,7 +138,7 @@ namespace World::Data {
             return nullptr;
         }
 
-        DataT* GetDataPtrConst(const DataContainer& container) const {
+        const DataT* GetDataPtrConst(const DataContainer& container) const {
             const PoolId myPoolId = GetPoolId();
             for (const DataKey& key : container.dataIds) {
                 if (key.poolId == myPoolId) {
@@ -150,6 +150,17 @@ namespace World::Data {
 
         const std::vector<DataT>& GetAllData() const {
             return allData;
+        }
+
+        std::vector<DataId> GetAllIds() const {
+            std::vector<DataId> ids;
+            ids.reserve(denseToSlot.size());
+
+            for (const GenOrIndex slotIdx : denseToSlot) {
+                ids.push_back(MakeDataId(slotIdx, slots[slotIdx].generation));
+            }
+
+            return ids;
         }
     };
 }

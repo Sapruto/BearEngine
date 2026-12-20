@@ -1,47 +1,222 @@
 #pragma once
 
+#include "Domains/Renderer/3D/Materials/Material.h"
+#include "Domains/Renderer/3D/Settings/Lights/ILight3D.h"
 #include "Math/Vector/Vector4.h"
-#include "../../Base/IRendererScene.h"
 #include "../Materials/MaterialType.h"
 #include "../Passes/BasePass3D.h"
+#include "../Settings/Cameras/PoolCamera3D.h"
 #include "../Settings/RenderContext3D.h"
 #include "../Mesh/Renderable3D.h"
 #include "../ForwardDeclaration.h"
 
 #include "RHI/Base/Handles.h"
+#include "Systems/Resource/ResourceSystem.h"
 #include "Systems/Core/HasRequired.h"
 #include "Systems/Time/TimeSystem.h"
+
+#include "Domains/Core/DomainSystem.h"
+#include "World/Data/DataPool.h"
+#include "World/Data/Types.h"
 
 #include <vector>
 #include <memory>
 #include <unordered_map>
+#include <algorithm>
 
-class Transform3D;
-class Window;
+namespace Transform {
+    class TransformDomain3D;
+}
 
 namespace Renderer::R3D {
-    class RendererScene3D : public IRendererScene<Renderable3D>, public Systems::HasRequired<TimeSystem> {
-    private:
-        RHI::Handles::RenderTargetHandle renderTarget{};
+    namespace Details {
+        class MeshLoader : public Systems::HasRequired<ResourceSystem> {
+        public:
+            Mesh* GetOrCreateMesh(std::string meshPath);
+        };
 
-        std::unordered_map<Materials::MaterialType, std::vector<Passes::RenderBatch>> batchesFlat;
-        std::unordered_map<Materials::MaterialType, std::unique_ptr<Passes::BasePass3D>> passes;
+        class Batching {
+        private:
+            std::unordered_map<Materials::MaterialType, std::vector<Passes::RenderBatch>> batchesFlat;
+            bool isDirty = true;
+
+        public:
+            void BuildRenderableBatches(
+                const std::vector<Renderable3D>& renderables,
+                MeshLoader& meshLoader,
+                Transform::TransformDomain3D& transformDomain
+            );
+
+            void MarkDirty() noexcept { isDirty = true; }
+
+            const std::unordered_map<Materials::MaterialType, std::vector<Passes::RenderBatch>>& GetBatches() const noexcept {
+                return batchesFlat;
+            }
+        };
+
+        class WindowDraw {
+        private:
+            RHI::Handles::RenderTargetHandle renderTarget{};
+            Vector4f clearColor{ 0.05f, 0.05f, 0.1f, 1.0f };
+
+        public:
+            void CreateRenderTarget();
+            void Clear(RenderContext3D* context);
+            void Present();
+
+            RHI::Handles::RenderTargetHandle GetRenderTarget() const noexcept { return renderTarget; }
+
+            void SetClearColor(const Vector4f& clearColor_) { clearColor = clearColor_; }
+        };
+
+        class PoolLight3D {
+        private:
+            std::vector<std::unique_ptr<Lights::ILight3D>> lights;
+
+        public:
+            template<typename T>
+                requires (std::is_base_of_v<Lights::ILight3D, T>)
+            T* AddLight(std::unique_ptr<T> light) {
+                if (!light) return nullptr;
+
+                T* rawPtr = light.get();
+                lights.push_back(std::move(light));
+                return rawPtr;
+            }
+
+            bool RemoveLight(const Lights::ILight3D* light) {
+                if (!light) return false;
+
+                auto it = std::ranges::find_if(lights, [light](const auto& ptr) {
+                    return ptr.get() == light;
+                });
+
+                if (it != lights.end()) {
+                    *it = std::move(lights.back());
+                    lights.pop_back();
+                    return true;
+                }
+
+                return false;
+            }
+
+            const std::vector<std::unique_ptr<Lights::ILight3D>>& GetLights() const noexcept {
+                return lights;
+            }
+        };
+
+        class PoolPass3D {
+        private:
+            std::unordered_map<Materials::MaterialType, std::unique_ptr<Passes::BasePass3D>> passes;
+            bool isInitialized = false;
+
+        public:
+            template<typename T>
+                requires (std::is_base_of_v<Passes::BasePass3D, T>)
+            T* RegisterPass(std::unique_ptr<T> pass) {
+                if (!pass) return nullptr;
+
+                const auto type = pass->GetType();
+                if (auto it = passes.find(type); it != passes.end() && it->second) {
+                    it->second->Shutdown();
+                }
+
+                T* raw = pass.get();
+                passes[type] = std::move(pass);
+                if (isInitialized) raw->Init();
+                return raw;
+            }
+
+            template<typename T>
+                requires (std::is_base_of_v<Passes::BasePass3D, T>)
+            void UnregisterPass(T* pass) {
+                if (!pass) return;
+
+                auto it = passes.find(pass->GetType());
+                if (it != passes.end() && it->second.get() == pass) {
+                    if (isInitialized) it->second->Shutdown();
+                    passes.erase(it);
+                }
+            }
+
+            void InitAll() {
+                for (auto& [type, pass] : passes) {
+                    if (pass) pass->Init();
+                }
+                isInitialized = true;
+            }
+
+            void ShutdownAll() {
+                for (auto& [type, pass] : passes) {
+                    if (pass) pass->Shutdown();
+                }
+                passes.clear();
+                isInitialized = false;
+            }
+
+            const std::unordered_map<Materials::MaterialType, std::unique_ptr<Passes::BasePass3D>>& GetPasses() const noexcept {
+                return passes;
+            }
+        };
+
+        class PoolRenderable3D : public World::Data::DataPool<Renderable3D> {
+        private:
+            Batching& batching;
+
+        public:
+            explicit PoolRenderable3D(Batching& batchingRef) noexcept
+                : batching(batchingRef) {}
+
+            template<typename T>
+                requires (std::is_base_of_v<Materials::Material, T>)
+            T* AddMaterial(std::unique_ptr<T> material, World::Data::DataId id) {
+                auto* data = GetDataPtr(id);
+                if (!data || !material) return nullptr;
+
+                auto* ptr = material.get();
+                data->materials.push_back(std::move(material));
+                batching.MarkDirty();
+                return ptr;
+            }
+
+            void RemoveMaterial(Materials::Material* material, World::Data::DataId id) {
+                if (!material) return;
+
+                auto* data = GetDataPtr(id);
+                if (!data) return;
+
+                const size_t removed = std::erase_if(data->materials, [material](const auto& ptr) {
+                    return ptr.get() == material;
+                });
+
+                if (removed > 0) batching.MarkDirty();
+            }
+
+            void NotifyChanged() noexcept {
+                batching.MarkDirty();
+            }
+        };
+    }
+
+    class RendererScene3D : public Domains::IDomainSystem, public Systems::HasRequired<TimeSystem, ResourceSystem> {
+    private:
+        Transform::TransformDomain3D* transformDomain = nullptr;
+
+        Details::MeshLoader meshLoader;
+        Details::Batching batching;
+
+        Details::PoolPass3D passes;
+        Details::PoolLight3D lights;
+        Details::PoolRenderable3D renderables{ batching };
+        PoolCamera3D cameras;
+
+        Details::WindowDraw windowDraw;
 
         bool isInitialized = false;
-
         std::unique_ptr<RenderContext3D> context;
 
-        std::vector<Lights::ILight3D*> lights;
-        Camera3D* currentCamera = nullptr;
-
-        Vector4f clearColor{ 0.05f, 0.05f, 0.1f, 1.0f };
-
         void InitDefault();
-        void CreateRenderTarget();
-        void BuildBatches();
         void GenerateNewContext();
-        void BeginRender();
-        void Present();
 
     public:
         RendererScene3D() {
@@ -51,68 +226,23 @@ namespace Renderer::R3D {
 
         void StartDomain() override;
         void EndFrameDomain() override;
-        void DestroyDomain() override {
-            for (auto& [type, pass] : passes) if (pass) pass->Shutdown();
+        void DestroyDomain() override;
+
+        RenderContext3D* GetContext() noexcept { return context.get(); }
+        const RenderContext3D* GetContext() const noexcept { return context.get(); }
+
+        Details::PoolPass3D& GetPasses() noexcept { return passes; }
+        Details::PoolLight3D& GetLights() noexcept { return lights; }
+        Details::PoolRenderable3D& GetRenderables() noexcept { return renderables; }
+        PoolCamera3D& GetCameras() noexcept { return cameras; }
+        Details::MeshLoader& GetMeshLoader() noexcept { return meshLoader; }
+        Details::Batching& GetBatching() noexcept { return batching; }
+        Details::WindowDraw& GetWindowDraw() noexcept { return windowDraw; }
+
+        void SetTransformDomain(Transform::TransformDomain3D* domain_) noexcept {
+            transformDomain = domain_;
+            cameras.SetTransformDomain(domain_);
         }
-
-        template<typename T>
-        T* RegisterRenderer(std::unique_ptr<T> pass) {
-            static_assert(std::is_base_of_v<Passes::BasePass3D, T>, "T must derive from Passes::BasePass3D");
-            if (!pass) return nullptr;
-
-            auto type = pass->GetType();
-            auto it = passes.find(type);
-            if (it != passes.end()) it->second->Shutdown();
-
-            T* raw = pass.get();
-            passes[type] = std::move(pass);
-            if (isInitialized) raw->Init();
-            isDirty = true;
-            return raw;
-        }
-
-        template<typename T>
-        void UnregisterRenderer(T* pass) {
-            if (!pass) return;
-            auto it = passes.find(pass->GetType());
-            if (it != passes.end() && it->second.get() == pass) passes.erase(it);
-            isDirty = true;
-        }
-
-        std::vector<Lights::ILight3D*>& GetLights() { return lights; }
-        const std::vector<Lights::ILight3D*>& GetLights() const { return lights; }
-
-        Camera3D* GetCurrentCamera() { return currentCamera; }
-        const Camera3D* GetCurrentCamera() const { return currentCamera; }
-
-        RenderContext3D* GetContext() { return context.get(); }
-        const RenderContext3D* GetContext() const { return context.get(); }
-
-        bool IsDirty() const { return isDirty; }
-        bool IsInitialized() const { return isInitialized; }
-
-        void SetCurrentCamera(Camera3D* camera) { currentCamera = camera; isDirty = true; }
-        void SetLights(const std::vector<Lights::ILight3D*>& newLights) { lights = newLights; isDirty = true; }
-        void SetClearColor(Vector4f c) { clearColor = c; }
-
-        void AddLight(Lights::ILight3D* light) {
-            if (!light) return;
-            lights.push_back(light);
-            isDirty = true;
-        }
-        void RemoveLight(Lights::ILight3D* light) {
-            auto it = std::find(lights.begin(), lights.end(), light);
-            if (it != lights.end()) { lights.erase(it); isDirty = true; }
-        }
-        void ClearLights() { lights.clear(); isDirty = true; }
-
-        void AddByObject(World::Objects::Object* gameObject) override {
-            Renderable3D* r = gameObject->GetComponentOfType<Renderable3D>();
-            if (r) RegisterRenderable(r);
-        }
-        void RemoveByObject(World::Objects::Object* gameObject) override {
-            Renderable3D* r = gameObject->GetComponentOfType<Renderable3D>();
-            if (r) UnregisterRenderable(r);
-        }
+        Transform::TransformDomain3D* GetTransformDomain() const noexcept { return transformDomain; }
     };
 }

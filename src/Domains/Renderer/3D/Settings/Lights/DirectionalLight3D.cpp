@@ -5,37 +5,37 @@
 using namespace Renderer::R3D::Lights;
 
 DirectionalLight3D::DirectionalLight3D()  {
-    direction.GetValue() = Vector3f(0.0f, -1.0f, 0.0f);
-    shadowAreaSize.GetValue() = 50.0f;
-    nearPlane.GetValue() = 1.0f;
-    farPlane.GetValue() = 100.0f;
+    direction = Vector3f(0.0f, -1.0f, 0.0f);
+    shadowAreaSize = 50.0f;
+    nearPlane = 1.0f;
+    farPlane = 100.0f;
 }
 
 DirectionalLight3D::DirectionalLight3D(const Vector3f& dir, const Vector3f& col, float intens)  {
-    direction.GetValue() = dir.Normalized();
-    color.GetValue() = col;
-    intensity.GetValue() = intens;
-    shadowAreaSize.GetValue() = 50.0f;
-    nearPlane.GetValue() = 1.0f;
-    farPlane.GetValue() = 100.0f;
+    direction = dir.Normalized();
+    color = col;
+    intensity = intens;
+    shadowAreaSize = 50.0f;
+    nearPlane = 1.0f;
+    farPlane = 100.0f;
 }
 
 void DirectionalLight3D::SetColor(const Vector3f& col) {
-    color.GetValue() = col.Normalized();
+    color = col.Normalized();
 }
 
 void DirectionalLight3D::SetDirection(const Vector3f& dir) {
-    direction.GetValue() = dir.Normalized();
+    direction = dir.Normalized();
 }
 
 Matrix4x4f DirectionalLight3D::GetLightSpaceMatrix() const {
     Matrix4x4f lightProjection = Matrix4x4f::Ortho(
-        -shadowAreaSize.GetValue(), shadowAreaSize.GetValue(),
-        -shadowAreaSize.GetValue(), shadowAreaSize.GetValue(),
-        nearPlane.GetValue(), farPlane.GetValue()
+        -shadowAreaSize, shadowAreaSize,
+        -shadowAreaSize, shadowAreaSize,
+        nearPlane, farPlane
     );
     
-    Vector3f dir = direction.GetValue().Normalized();
+    Vector3f dir = direction.Normalized();
     Vector3f lightPos = -dir * DEFAULT_LIGHT_OFFSET;
     Vector3f lightTarget = lightPos + dir;
     Vector3f up(0.0f, 1.0f, 0.0f);
