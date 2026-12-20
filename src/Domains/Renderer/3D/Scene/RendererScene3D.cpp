@@ -39,12 +39,11 @@ using namespace Renderer::R3D::Utilities;
 void RendererScene3D::InitDefault() {
     passes.RegisterPass<DefaultPass>(std::make_unique<DefaultPass>());
 
-    for (const auto id : renderables.GetAllIds()) {
-        const auto* r3d = renderables.GetDataPtrConst(id);
-        if (r3d && r3d->materials.empty()) {
+    renderables.ForEach([this](Renderable3D& r3d, World::Data::DataId id) {
+        if (r3d.materials.empty()) {
             renderables.AddMaterial(std::make_unique<DefaultMaterial>(), id);
         }
-    }
+    });
 }
 
 void RendererScene3D::GenerateNewContext() {

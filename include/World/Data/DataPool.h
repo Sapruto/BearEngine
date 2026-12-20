@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <vector>
+#include <utility>
 
 namespace World::Data {
     template<typename T>
@@ -45,6 +46,50 @@ namespace World::Data {
 
     protected:
         std::vector<DataT> allData;
+
+        DataT* GetDataPtr(DataId id) {
+            const GenOrIndex slotIdx = GetIndex(id);
+            const GenOrIndex gen = GetGen(id);
+
+            if (slotIdx >= slots.size()) return nullptr;
+
+            const Slot& slot = slots[slotIdx];
+            if (!slot.isAlive || slot.generation != gen) return nullptr;
+
+            return &allData[slot.denseIndex];
+        }
+
+        const DataT* GetDataPtrConst(DataId id) const {
+            const GenOrIndex slotIdx = GetIndex(id);
+            const GenOrIndex gen = GetGen(id);
+
+            if (slotIdx >= slots.size()) return nullptr;
+
+            const Slot& slot = slots[slotIdx];
+            if (!slot.isAlive || slot.generation != gen) return nullptr;
+
+            return &allData[slot.denseIndex];
+        }
+
+        DataT* GetDataPtr(const DataContainer& container) {
+            const PoolId myPoolId = GetPoolId();
+            for (const DataKey& key : container.dataIds) {
+                if (key.poolId == myPoolId) {
+                    return GetDataPtr(key.dataId);
+                }
+            }
+            return nullptr;
+        }
+
+        const DataT* GetDataPtrConst(const DataContainer& container) const {
+            const PoolId myPoolId = GetPoolId();
+            for (const DataKey& key : container.dataIds) {
+                if (key.poolId == myPoolId) {
+                    return GetDataPtr(key.dataId);
+                }
+            }
+            return nullptr;
+        }
 
     public:
         DataPool() = default;
@@ -104,50 +149,6 @@ namespace World::Data {
             return true;
         }
 
-        DataT* GetDataPtr(DataId id) {
-            const GenOrIndex slotIdx = GetIndex(id);
-            const GenOrIndex gen = GetGen(id);
-
-            if (slotIdx >= slots.size()) return nullptr;
-
-            const Slot& slot = slots[slotIdx];
-            if (!slot.isAlive || slot.generation != gen) return nullptr;
-
-            return &allData[slot.denseIndex];
-        }
-
-        const DataT* GetDataPtrConst(DataId id) const {
-            const GenOrIndex slotIdx = GetIndex(id);
-            const GenOrIndex gen = GetGen(id);
-
-            if (slotIdx >= slots.size()) return nullptr;
-
-            const Slot& slot = slots[slotIdx];
-            if (!slot.isAlive || slot.generation != gen) return nullptr;
-
-            return &allData[slot.denseIndex];
-        }
-
-        DataT* GetDataPtr(const DataContainer& container) {
-            const PoolId myPoolId = GetPoolId();
-            for (const DataKey& key : container.dataIds) {
-                if (key.poolId == myPoolId) {
-                    return GetDataPtr(key.dataId);
-                }
-            }
-            return nullptr;
-        }
-
-        const DataT* GetDataPtrConst(const DataContainer& container) const {
-            const PoolId myPoolId = GetPoolId();
-            for (const DataKey& key : container.dataIds) {
-                if (key.poolId == myPoolId) {
-                    return GetDataPtr(key.dataId);
-                }
-            }
-            return nullptr;
-        }
-
         const std::vector<DataT>& GetAllData() const {
             return allData;
         }
@@ -161,6 +162,38 @@ namespace World::Data {
             }
 
             return ids;
+        }
+
+        template<typename Fn>
+        void ForEach(Fn&& fn) {
+            for (size_t i = 0; i < allData.size(); ++i) {
+                const GenOrIndex slotIdx = denseToSlot[i];
+                fn(allData[i], MakeDataId(slotIdx, slots[slotIdx].generation));
+            }
+        }
+
+        template<typename Fn>
+        void ForEach(Fn&& fn) const {
+            for (size_t i = 0; i < allData.size(); ++i) {
+                const GenOrIndex slotIdx = denseToSlot[i];
+                fn(std::as_const(allData[i]), MakeDataId(slotIdx, slots[slotIdx].generation));
+            }
+        }
+
+        template<typename Fn>
+        void ForEachWithId(Fn&& fn) {
+            for (size_t i = 0; i < allData.size(); ++i) {
+                const GenOrIndex slotIdx = denseToSlot[i];
+                fn(MakeDataId(slotIdx, slots[slotIdx].generation), allData[i]);
+            }
+        }
+
+        template<typename Fn>
+        void ForEachWithId(Fn&& fn) const {
+            for (size_t i = 0; i < allData.size(); ++i) {
+                const GenOrIndex slotIdx = denseToSlot[i];
+                fn(MakeDataId(slotIdx, slots[slotIdx].generation), std::as_const(allData[i]));
+            }
         }
     };
 }
