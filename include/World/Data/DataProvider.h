@@ -4,6 +4,7 @@
 #include "General/TypeGeneration/TypeId.h"
 #include "Types.h"
 #include "DataContainer.h"
+#include "IDataPool.h"
 #include "DataPool.h"
 
 #include "../Models/SceneModel.h"

@@ -1,32 +1,29 @@
 #pragma once
 
-#include "World/Components/Component.h"
-#include <atomic>
+#include "General/TypeGeneration/TypeId.h"
+#include "Math/Geometry/AABB.h"
+#include "Math/Vector/BaseVector.h"
+#include "World/Data/DataTag.h"
+
 #include <cstdint>
 #include <type_traits>
-#include <typeindex>
 
-using ShapeId = uint32_t;
+namespace Collisions {
+    using ShapeType = uint64_t;
 
-class IShape : public Component {
-private:
-    ShapeId id = 0;
-    inline static std::atomic<ShapeId> nextId{1};
+    template<typename VectorT>
+        requires (std::is_base_of_v<Vector, VectorT>)
+    struct IShape : public World::Data::DataTag {
+        AABB<VectorT> aabb;
+    };
 
-public:
-    IShape() : id(nextId.fetch_add(1)) {}
-    virtual ~IShape() = default;
-    
-    virtual float GetVolume() const = 0;
-    virtual std::type_index GetType() const = 0;
+    template<typename Derived, typename VectorT>
+    struct TypedShape : public IShape<VectorT> {
+        static inline const ShapeType typeId = General::Typing::GetTypeId<Derived>();
 
-    ShapeId GetId() const { return id; }
-};
-
-template<typename Derived, typename BaseShape = IShape>
-    requires (std::is_base_of_v<IShape, BaseShape>)
-class TypedShape : public BaseShape {
-public:
-    using BaseShape::BaseShape;
-    std::type_index GetType() const override { return typeid(Derived); }
-};
+        TypedShape() {
+            static_assert(std::is_base_of_v<TypedShape<Derived, VectorT>, Derived>,
+                        "Derived must inherit from TypedShape");
+        }
+    };
+}

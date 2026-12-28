@@ -1,39 +1,20 @@
 #pragma once
 
+#include "IDataPool.h"
 #include "Types.h"
-#include "DataTag.h"
 #include "DataContainer.h"
+#include "DataContext.h"
 
-#include <atomic>
+#include <type_traits>
 #include <vector>
 #include <utility>
 
 namespace World::Data {
-    template<typename T>
-    concept PoolData =
-        std::is_base_of_v<DataTag, T> &&
-        std::is_object_v<T> &&
-        !std::is_abstract_v<T> &&
-        std::move_constructible<T> &&
-        std::destructible<T>;
-    
-    class IDataPool {
-    private:
-        PoolId id = PoolId();
-        inline static std::atomic<PoolId> nextId{0};
-
-    public:
-        IDataPool() : id(nextId.fetch_add(1)) {}
-        virtual ~IDataPool() = default;
-
-        virtual bool RemoveData(DataId dataId) = 0;
-
-        PoolId GetPoolId() const { return id; }
-    };
-
-    template<PoolData DataT>
+    template<PoolData DataT, typename Derived=void>
     class DataPool : public IDataPool {
     private:
+        DataContextImpl* ownerContext = nullptr;
+
         struct Slot {
             GenOrIndex denseIndex = 0;
             GenOrIndex generation = 1;
@@ -85,15 +66,35 @@ namespace World::Data {
             const PoolId myPoolId = GetPoolId();
             for (const DataKey& key : container.dataIds) {
                 if (key.poolId == myPoolId) {
-                    return GetDataPtr(key.dataId);
+                    return GetDataPtrConst(key.dataId);
                 }
             }
             return nullptr;
         }
 
     public:
-        DataPool() = default;
-        ~DataPool() = default;
+        DataPool() {
+            static_assert(std::is_void_v<Derived> || std::is_base_of_v<DataPool<DataT, Derived>, Derived>,
+                "Derived must inherit from DataPool<DataT, Derived>");
+
+            using ActualPoolType = std::conditional_t<std::is_void_v<Derived>, DataPool<DataT>, Derived>;
+
+            if (auto* ctx = DataContext::TryGet()) {
+                ownerContext = ctx;
+                ownerContext->AddPool(static_cast<ActualPoolType*>(this));
+            }
+        }
+
+        ~DataPool() override {
+            if (ownerContext) {
+                ownerContext->RemovePool(GetPoolId());
+            }
+        }
+
+        DataPool(const DataPool&) = delete;
+        DataPool& operator=(const DataPool&) = delete;
+        DataPool(DataPool&&) = delete;
+        DataPool& operator=(DataPool&&) = delete;
 
         DataId AddData(DataT data) {
             GenOrIndex slotIndex = 0;

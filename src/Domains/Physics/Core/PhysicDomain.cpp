@@ -3,11 +3,6 @@
 
 using namespace Physic;
 
-PhysicDomain::PhysicDomain() {
-    auto require = GetRequire();
-    require->AddSystemByType<TimeSystem>();
-}
-
 void PhysicDomain::Sort() {
     if (!needSort) return;
 
@@ -23,7 +18,7 @@ void PhysicDomain::Sort() {
 void PhysicDomain::StartDomain() {
     Sort();
     
-    auto& timeSystem = *GetRequire()->GetSystemByType<TimeSystem>();
+    auto& timeSystem = GetRequired<TimeSystem>();
     for (auto& simulator : simulators) {
         simulator->SetBodyRegistry(&bodyRegistry);
         simulator->SetTimeSystem(&timeSystem);
@@ -62,18 +57,4 @@ void PhysicDomain::DestroyDomain() {
         (*it)->DestroySimulation();
     }
     GetEventBus().ClearAll();
-}
-
-void PhysicDomain::AddByObject(Object* gameObject) {
-    if (!gameObject) return;
-    Body::PhysicalBody* body = gameObject->GetComponentOfType<Body::PhysicalBody>();
-    if (!body) return;
-    bodyRegistry.Register(body);
-}
-
-void PhysicDomain::RemoveByObject(Object* gameObject) {
-    if (!gameObject) return;
-    Body::PhysicalBody* body = gameObject->GetComponentOfType<Body::PhysicalBody>();
-    if (!body) return;
-    bodyRegistry.Unregister(body);
 }

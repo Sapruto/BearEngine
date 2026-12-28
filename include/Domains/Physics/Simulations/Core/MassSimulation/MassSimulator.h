@@ -47,19 +47,19 @@ namespace Physic::Mass {
         }
 
         void BeginFrameSimulation() override {
-            const std::vector<Body::PhysicalBody*>& bodies = GetBodyRegistry().GetAllBodies();
+            auto& bodies = GetBodyRegistry().GetAllBodies();
 
-            for (auto* body : bodies) {
-                if (!body) continue;
-
-                auto* feature = body->GetFeatureOfType<MassFeature>();
+            for (auto& body : bodies) {
+                auto* feature = body.GetFeatureOfType<MassFeature>();
                 if (!feature) continue;
                 if (!feature->IsVolumeFromCollider()) continue;
 
-                auto* poly = body->GetObject()
+                //TODO когда переделается collisions вернут вот тут.
+                /*
+                auto* poly = body.GetObject()
                                 ->GetComponentOfType<IShape>();
                 if (!poly) {
-                    if (warnedBodies.insert(body).second) {
+                    if (warnedBodies.insert(&body).second) {
                         Logging::LoggerFacade::Warn(
                             "MassSimulator: isVolumeFromCollider=true, "
                             "but Polyhedron3D is missing");
@@ -68,6 +68,7 @@ namespace Physic::Mass {
                 }
 
                 feature->SetColliderVolume(poly->GetVolume());
+                */
             }
         }
 

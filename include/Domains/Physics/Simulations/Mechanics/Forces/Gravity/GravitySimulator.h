@@ -12,20 +12,18 @@ namespace Physic::Mechanics::Forces::Gravity {
         GravitySimulator() { SetLayer(SimulatorLayers::Mechanics::Forces::GRAVITY); }
 
         void EndFrameSimulation() override {
-            auto bodies = GetBodyRegistry().GetAllBodies();
+            auto& bodies = GetBodyRegistry().GetAllBodies();
             auto& eventBus = GetEventBus();
 
-            for (auto body : bodies) {
-                if (!body) continue;
-
-                auto gravityFeature = body->GetFeatureOfType<GravityFeature>();
+            for (auto& body : bodies) {
+                auto gravityFeature = body.GetFeatureOfType<GravityFeature>();
                 if (!gravityFeature) continue;
 
-                auto massFeature = body->GetFeatureOfType<Mass::MassFeature>();
+                auto massFeature = body.GetFeatureOfType<Mass::MassFeature>();
                 if (!massFeature) continue;
 
                 auto changeForce = gravityFeature->g * massFeature->GetMass();
-                eventBus.AddEvent(std::make_unique<Dynamics::DynamicEvent>(body->GetId(), changeForce));
+                eventBus.AddEvent(std::make_unique<Dynamics::DynamicEvent>(body.GetId(), changeForce));
             }
         }
     };

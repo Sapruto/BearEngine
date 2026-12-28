@@ -10,7 +10,7 @@
 #include "Systems/Core/HasRequired.h"
 
 namespace Physic {
-    class PhysicDomain : public Domains::IDomainSystem, public Systems::HasRequired {
+    class PhysicDomain : public Domains::IDomainSystem, public Systems::HasRequired<TimeSystem> {
     private:
         std::vector<std::unique_ptr<IPhysicSimulator>> simulators;
 
@@ -24,8 +24,13 @@ namespace Physic {
         void Sort();
 
     public:
-        PhysicDomain();
+        PhysicDomain() = default;
         ~PhysicDomain() = default;
+
+        PhysicDomain(const PhysicDomain&) = delete;
+        PhysicDomain& operator=(const PhysicDomain&) = delete;
+        PhysicDomain(PhysicDomain&&) = default;
+        PhysicDomain& operator=(PhysicDomain&&) = default;
 
         void StartDomain() override;
         void BeginFrameDomain() override;
@@ -56,9 +61,6 @@ namespace Physic {
             }
             needSort = true;
         }
-
-        void AddByObject(Object* gameObject) override;
-        void RemoveByObject(Object* gameObject) override;
 
         Body::BodyRegistry& GetBodyRegistry() { return bodyRegistry; }
         Events::PhysicEventBus& GetEventBus() { return eventBus; }

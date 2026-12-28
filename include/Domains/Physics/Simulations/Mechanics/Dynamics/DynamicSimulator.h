@@ -35,32 +35,28 @@ namespace Physic::Mechanics::Dynamics {
         }
 
         void BeginFrameSimulation() override {
-            const std::vector<Body::PhysicalBody*>& bodies = GetBodyRegistry().GetAllBodies();
+            auto& bodies = GetBodyRegistry().GetAllBodies();
 
-            for (auto* body : bodies) {
-                if (!body) continue;
-
-                auto* dynamicFeature = body->GetFeatureOfType<DynamicFeature>();
+            for (auto& body : bodies) {
+                auto* dynamicFeature = body.GetFeatureOfType<DynamicFeature>();
                 if (!dynamicFeature) continue;
                 dynamicFeature->force = Vector3f::Zero();
             }
         }
 
         void EndFrameSimulation() override {
-            const std::vector<Body::PhysicalBody*>& bodies = GetBodyRegistry().GetAllBodies();
+            auto& bodies = GetBodyRegistry().GetAllBodies();
 
-            for (auto* body : bodies) {
-                if (!body) continue;
-
-                auto* dynamicFeature = body->GetFeatureOfType<DynamicFeature>();
+            for (auto& body : bodies) {
+                auto* dynamicFeature = body.GetFeatureOfType<DynamicFeature>();
                 if (!dynamicFeature) continue;
 
-                auto* massFeature = body->GetFeatureOfType<Mass::MassFeature>();
+                auto* massFeature = body.GetFeatureOfType<Mass::MassFeature>();
                 if (!massFeature) continue;
                 if (massFeature->GetMass() == 0) continue;
 
                 auto acceleration = dynamicFeature->force / massFeature->GetMass();
-                GetEventBus().AddEvent(std::make_unique<Kinematics::AccelerationEvent>(body->GetId(), acceleration));
+                GetEventBus().AddEvent(std::make_unique<Kinematics::AccelerationEvent>(body.GetId(), acceleration));
             }
         }
 

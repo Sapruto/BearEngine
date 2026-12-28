@@ -52,17 +52,15 @@ namespace Physic::Mechanics::Kinematics {
         }
 
         void EndFrameSimulation() override {
-            const std::vector<Body::PhysicalBody*>& bodies = GetBodyRegistry().GetAllBodies();
+            auto& bodies = GetBodyRegistry().GetAllBodies();
             auto& eventBus = GetEventBus();
 
-            for (auto* body : bodies) {
-                if (!body) continue;
-
-                auto* kinematicFeature = body->GetFeatureOfType<KinematicFeature>();
+            for (auto& body : bodies) {
+                auto* kinematicFeature = body.GetFeatureOfType<KinematicFeature>();
                 if (!kinematicFeature) continue;
 
                 auto distance = kinematicFeature->velocity * GetTimeSystem().DeltaTime();
-                eventBus.AddEvent(std::make_unique<Transform::TransformEvent>(body->GetId(), distance));
+                eventBus.AddEvent(std::make_unique<Transform::TransformEvent>(body.GetId(), distance));
             }
         }
 
