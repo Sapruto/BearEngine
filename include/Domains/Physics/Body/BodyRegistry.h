@@ -15,14 +15,17 @@ namespace Physic {
 }
 
 namespace Physic::Body {
-    class BodyPool : public World::Data::DataPool<PhysicalBody> {
+    class BodyRegistry : public World::Data::DataPool<PhysicalBody, BodyRegistry> {
     private:
-        friend class BodyRegistry;
-    };
+        using BasePool = World::Data::DataPool<PhysicalBody, BodyRegistry>;
 
-    class BodyRegistry {
-    private:
-        BodyPool pool;
+        using BasePool::AddData;
+        using BasePool::Clear;
+        using BasePool::GetAllData;
+        using BasePool::GetAllIds;
+        using BasePool::ForEach;
+        using BasePool::ForEachWithId;
+
         std::unordered_map<General::Typing::TypeId, std::vector<World::Data::DataId>> featureTypeToBodies;
         std::unordered_map<BodyId, World::Data::DataId> bodyIdToDataId;
 
@@ -45,12 +48,6 @@ namespace Physic::Body {
             }
         }
 
-        void Clear() {
-            pool = BodyPool{};
-            featureTypeToBodies.clear();
-            bodyIdToDataId.clear();
-        }
-
         friend class ::Physic::PhysicDomain;
 
     public:
@@ -59,13 +56,13 @@ namespace Physic::Body {
         PhysicalBody* GetBody(BodyId id) {
             auto it = bodyIdToDataId.find(id);
             if (it == bodyIdToDataId.end()) return nullptr;
-            return pool.GetDataPtr(it->second);
+            return GetDataPtr(it->second);
         }
 
         const PhysicalBody* GetBody(BodyId id) const {
             auto it = bodyIdToDataId.find(id);
             if (it == bodyIdToDataId.end()) return nullptr;
-            return pool.GetDataPtrConst(it->second);
+            return GetDataPtrConst(it->second);
         }
 
         bool Contains(BodyId id) const {
@@ -82,7 +79,7 @@ namespace Physic::Body {
             std::vector<PhysicalBody*> result;
             result.reserve(it->second.size());
             for (const auto dataId : it->second) {
-                if (auto* body = pool.GetDataPtr(dataId)) {
+                if (auto* body = GetDataPtr(dataId)) {
                     result.push_back(body);
                 }
             }
@@ -106,9 +103,9 @@ namespace Physic::Body {
 
             if (lists.empty()) {
                 std::vector<PhysicalBody*> result;
-                result.reserve(pool.GetAllData().size());
-                for (const auto id : pool.GetAllIds()) {
-                    if (auto* b = pool.GetDataPtrConst(id)) {
+                result.reserve(GetAllData().size());
+                for (const auto id : GetAllIds()) {
+                    if (auto* b = GetDataPtrConst(id)) {
                         result.push_back(const_cast<PhysicalBody*>(b));
                     }
                 }
@@ -129,7 +126,7 @@ namespace Physic::Body {
                     }
                 }
                 if (ok) {
-                    if (auto* b = pool.GetDataPtrConst(dataId)) {
+                    if (auto* b = GetDataPtrConst(dataId)) {
                         result.push_back(const_cast<PhysicalBody*>(b));
                     }
                 }
@@ -138,20 +135,20 @@ namespace Physic::Body {
         }
 
         std::vector<PhysicalBody>& GetAllBodies() {
-            return const_cast<std::vector<PhysicalBody>&>(pool.GetAllData());
+            return const_cast<std::vector<PhysicalBody>&>(GetAllData());
         }
 
         const std::vector<PhysicalBody>& GetAllBodies() const {
-            return pool.GetAllData();
+            return GetAllData();
         }
 
         std::size_t GetBodyCount() const {
-            return pool.GetAllData().size();
+            return GetAllData().size();
         }
 
         World::Data::DataId RegisterBody(PhysicalBody body) {
-            const auto dataId = pool.AddData(std::move(body));
-            Register(dataId, pool.GetDataPtr(dataId));
+            const auto dataId = AddData(std::move(body));
+            Register(dataId, GetDataPtr(dataId));
             return dataId;
         }
 
@@ -159,12 +156,14 @@ namespace Physic::Body {
             auto it = bodyIdToDataId.find(id);
             if (it == bodyIdToDataId.end()) return false;
             const auto dataId = it->second;
-            Unregister(dataId, pool.GetDataPtr(dataId));
-            return pool.RemoveData(dataId);
+            Unregister(dataId, GetDataPtr(dataId));
+            return RemoveData(dataId);
         }
 
         void ClearAll() {
             Clear();
+            featureTypeToBodies.clear();
+            bodyIdToDataId.clear();
         }
     };
 }

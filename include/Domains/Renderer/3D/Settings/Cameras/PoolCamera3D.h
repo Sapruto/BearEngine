@@ -3,6 +3,7 @@
 #include "Domains/Transform/3D/Transform3D.h"
 #include "Domains/Transform/3D/TransformDomain3D.h"
 #include "World/Data/DataPool.h"
+#include "World/Data/DataContext.h"
 
 #include "Math/Matrix/Matrix4x4.h"
 #include "Math/Quaternion.h"
@@ -10,21 +11,20 @@
 #include "Camera3D.h"
 
 namespace Renderer::R3D {
-    class PoolCamera3D : public World::Data::DataPool<Camera3D> {
+    class PoolCamera3D : public World::Data::DataPool<Camera3D, PoolCamera3D> {
     private:
-        Transform::TransformDomain3D* domain;
-
         World::Data::DataId currentCamera;
 
     public:
         Matrix4x4f GetViewMatrix(World::Data::DataId id) const {
-            if (!domain) return Matrix4x4f::Identity();
-
             auto* camera = GetDataPtrConst(id);
             if (!camera) return Matrix4x4f::Identity();
-            
-            const Vector3f& pos = domain->GetGlobalPosition(camera->transformId);
-            const Quaternionf& rot = domain->GetGlobalRotation(camera->transformId);
+
+            auto* transformDomain = World::Data::DataContext::Get().GetPool<Transform::TransformDomain3D>(camera->transformKey.poolId);
+            if (!transformDomain) return Matrix4x4f::Identity();
+
+            const Vector3f& pos = transformDomain->GetGlobalPosition(camera->transformKey.dataId);
+            const Quaternionf& rot = transformDomain->GetGlobalRotation(camera->transformKey.dataId);
             
             Vector3f front = rot.RotateVector(Vector3f(0, 0, -1));
             Vector3f up = rot.RotateVector(Vector3f(0, 1, 0));
@@ -41,7 +41,11 @@ namespace Renderer::R3D {
         Vector3f GetCameraPosition(World::Data::DataId id) const {
             auto* camera = GetDataPtrConst(id);
             if (!camera) return Vector3f::Zero();
-            return domain->GetGlobalPosition(camera->transformId);
+
+            auto* transformDomain = World::Data::DataContext::Get().GetPool<Transform::TransformDomain3D>(camera->transformKey.poolId);
+            if (!transformDomain) return Vector3f::Zero();
+            
+            return transformDomain->GetGlobalPosition(camera->transformKey.dataId);
         }
 
         void SetCurrentCamera(World::Data::DataId id) {
@@ -52,8 +56,5 @@ namespace Renderer::R3D {
         World::Data::DataId GetCurrentCamera() {
             return currentCamera;
         }
-
-        void SetTransformDomain(Transform::TransformDomain3D* domain_) { domain = domain_; }
-        Transform::TransformDomain3D* GetTransformDomain() { return domain; }
     };
 }

@@ -10,6 +10,6 @@ class Transform3D;
 
 namespace Renderer::R3D {
     struct Camera3D : public World::Data::DataTag {
-        World::Data::DataId transformId{};
+        World::Data::DataKey transformKey{};
     };
 }

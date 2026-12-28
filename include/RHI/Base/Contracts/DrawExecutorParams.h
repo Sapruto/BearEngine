@@ -218,7 +218,7 @@ RenderableHandles target;
     };
 
     struct EndRenderPassParams {
-RenderableHandles target;
+        RenderableHandles target;
     };
 
     struct SetViewportParams {

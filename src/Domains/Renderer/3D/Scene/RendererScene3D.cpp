@@ -80,16 +80,26 @@ void RendererScene3D::GenerateNewContext() {
 void RendererScene3D::StartDomain() {
     if (isInitialized) return;
 
-    windowDraw.CreateRenderTarget();
+    windowDraw.Init();
     InitDefault();
     passes.InitAll();
     isInitialized = true;
 }
 
 void RendererScene3D::EndFrameDomain() {
-    if (!isInitialized || !context || !transformDomain) return;
+    if (!isInitialized || !context) return;
 
-    batching.BuildRenderableBatches(renderables.GetAllData(), meshLoader, *transformDomain);
+    auto* win = RuntimeRHI::GetInstance().Window();
+    if (!win) return;
+    const uint32_t winW = win->GetWidth();
+    const uint32_t winH = win->GetHeight();
+    if (winW == 0 || winH == 0) return;
+    if (winW != context->viewportWidth || winH != context->viewportHeight) {
+        if (!windowDraw.Resize(winW, winH)) return;
+        context->SetViewportSize(winW, winH);
+    }
+
+    batching.BuildRenderableBatches(renderables.GetAllData(), meshLoader);
     GenerateNewContext();
 
     windowDraw.Clear(context.get());
@@ -108,6 +118,7 @@ void RendererScene3D::EndFrameDomain() {
 }
 
 void RendererScene3D::DestroyDomain() {
+    windowDraw.Shutdown();
     passes.ShutdownAll();
     isInitialized = false;
 }
@@ -127,13 +138,21 @@ Mesh* MeshLoader::GetOrCreateMesh(std::string meshPath) {
 
 void Batching::BuildRenderableBatches(
     const std::vector<Renderable3D>& renderables,
-    MeshLoader& meshLoader,
-    Transform::TransformDomain3D& transformDomain
+    MeshLoader& meshLoader
 ) {
     if (isDirty) {
         for (auto& [type, vec] : batchesFlat) vec.clear();
+        instanceLinks.clear();
 
-        std::unordered_map<MaterialType, std::unordered_map<Mesh*, size_t>> lookup;
+        std::unordered_map<Materials::MaterialType, std::unordered_map<Mesh*, size_t>> lookup;
+
+        struct TempLink {
+            Materials::MaterialType type;
+            size_t batchIdx;
+            size_t instIdx;
+            World::Data::DataKey key;
+        };
+        std::vector<TempLink> tempLinks;
 
         for (const auto& r3d : renderables) {
             Mesh* mesh = meshLoader.GetOrCreateMesh(r3d.meshPath);
@@ -142,73 +161,81 @@ void Batching::BuildRenderableBatches(
             for (const auto& mat : r3d.materials) {
                 if (!mat) continue;
 
-                const MaterialType t = mat->GetType();
+                const auto t = mat->GetType();
                 auto& vec = batchesFlat[t];
                 auto& idx = lookup[t];
 
-                auto it = idx.find(mesh);
-                size_t i;
-                if (it == idx.end()) {
-                    i = vec.size();
-                    vec.emplace_back(RenderBatch{ mesh });
-                    idx.emplace(mesh, i);
+                auto [it, inserted] = idx.try_emplace(mesh, vec.size());
+                if (inserted) {
+                    vec.emplace_back(Passes::RenderBatch{ mesh });
                 }
-                else {
-                    i = it->second;
-                }
-                vec[i].instances.emplace_back(mat.get(), Matrix4x4f{});
+
+                const size_t batchIdx = it->second;
+                const size_t instIdx = vec[batchIdx].instances.size();
+                vec[batchIdx].instances.emplace_back(mat.get(), Matrix4x4f{});
+                tempLinks.push_back({ t, batchIdx, instIdx, r3d.transformKey });
             }
+        }
+
+        instanceLinks.reserve(tempLinks.size());
+        for (const auto& link : tempLinks) {
+            instanceLinks.push_back({
+                &batchesFlat[link.type][link.batchIdx].instances[link.instIdx],
+                link.key
+            });
         }
 
         isDirty = false;
     }
 
-    for (const auto& r3d : renderables) {
-        Mesh* mesh = meshLoader.GetOrCreateMesh(r3d.meshPath);
-        if (!mesh) continue;
+    Transform::TransformDomain3D* cachedPool = nullptr;
+    World::Data::PoolId cachedPoolId{};
 
-        const Matrix4x4f model = transformDomain.GetMatrix(r3d.transformId);
-
-        for (const auto& mat : r3d.materials) {
-            if (!mat) continue;
-
-            auto typeIt = batchesFlat.find(mat->GetType());
-            if (typeIt == batchesFlat.end()) continue;
-
-            for (auto& batch : typeIt->second) {
-                if (batch.mesh != mesh) continue;
-
-                for (auto& inst : batch.instances) {
-                    if (inst.material == mat.get()) {
-                        inst.modelMatrix = model;
-                        break;
-                    }
-                }
-                break;
-            }
+    for (const auto& link : instanceLinks) {
+        if (!cachedPool || cachedPoolId != link.transformKey.poolId) {
+            cachedPoolId = link.transformKey.poolId;
+            cachedPool = World::Data::DataContext::Get().GetPool<Transform::TransformDomain3D>(cachedPoolId);
+        }
+        if (cachedPool) {
+            link.desc->modelMatrix = cachedPool->GetMatrix(link.transformKey.dataId);
         }
     }
 }
 
-void WindowDraw::CreateRenderTarget() {
+void WindowDraw::Init() {
+    auto* window = RuntimeRHI::GetInstance().Window();
+    Resize(window ? window->GetWidth() : 1280, window ? window->GetHeight() : 720);
+}
+
+bool WindowDraw::Resize(uint32_t newW, uint32_t newH) {
+    if (newW == 0 || newH == 0) return false;
+    if (newW == width && newH == height && renderTarget.id != 0) return true;
+
     auto& rhi = RuntimeRHI::GetInstance();
-    if (!rhi.IsInitialized()) return;
+    if (!rhi.IsInitialized()) return false;
+
+    Shutdown();
+
+    width = newW;
+    height = newH;
 
     auto* queue = rhi.Queue();
     auto* executors = static_cast<ExecutorsOwnerT<Renderer::Base::Backend>*>(rhi.Executors());
     auto* resourceExecutor = executors->GetResourceExecutor();
-    auto* window = rhi.Window();
 
-    const uint32_t w = window ? window->GetWidth()  : 1280;
-    const uint32_t h = window ? window->GetHeight() : 720;
+    auto* swapChainExecutor = executors->GetSwapChainExecutor();
 
-    Handles::TextureHandle colorTex{};
-    Handles::TextureHandle depthTex{};
+    SwapChainResizeParams resizeParams{};
+    resizeParams.newWidth = width;
+    resizeParams.newHeight = height;
+
+    swapChainExecutor->AddT<SwapChainResizeParams>(std::move(resizeParams))
+        .RemoveAfterExecute().MarkProcess().Commit();
 
     {
-        TextureDesc desc;
-        desc.width = w;
-        desc.height = h;
+        TextureDesc desc{};
+        desc.width = width;
+        desc.height = height;
         desc.format = Format::UBYTE4N;
         desc.usage = TextureUsage::COLOR_ATTACHMENT | TextureUsage::SAMPLED;
         desc.samples = SampleCount::COUNT_1;
@@ -216,18 +243,17 @@ void WindowDraw::CreateRenderTarget() {
 
         auto id = resourceExecutor->AddT<CreateTextureParams>(CreateTextureParams{ desc })
             .RemoveAfterExecute().MarkProcess().Commit();
-        resourceExecutor->SubscribeOnce(id,
-            [&](const std::vector<ResourceExecuteResult>& results) {
-                for (const auto& res : results) {
-                    if (auto* tex = std::get_if<CreateTextureResult>(&res.data)) colorTex = tex->handle;
-                }
-            });
+        resourceExecutor->SubscribeOnce(id, [&](const std::vector<ResourceExecuteResult>& results) {
+            for (const auto& res : results) {
+                if (auto* tex = std::get_if<CreateTextureResult>(&res.data)) colorTex = tex->handle;
+            }
+        });
     }
 
     {
-        TextureDesc desc;
-        desc.width = w;
-        desc.height = h;
+        TextureDesc desc{};
+        desc.width = width;
+        desc.height = height;
         desc.format = Format::DEPTH24_STENCIL8;
         desc.usage = TextureUsage::DEPTH_STENCIL;
         desc.samples = SampleCount::COUNT_1;
@@ -235,36 +261,71 @@ void WindowDraw::CreateRenderTarget() {
 
         auto id = resourceExecutor->AddT<CreateTextureParams>(CreateTextureParams{ desc })
             .RemoveAfterExecute().MarkProcess().Commit();
-        resourceExecutor->SubscribeOnce(id,
-            [&](const std::vector<ResourceExecuteResult>& results) {
-                for (const auto& res : results) {
-                    if (auto* tex = std::get_if<CreateTextureResult>(&res.data)) depthTex = tex->handle;
-                }
-            });
+        resourceExecutor->SubscribeOnce(id, [&](const std::vector<ResourceExecuteResult>& results) {
+            for (const auto& res : results) {
+                if (auto* tex = std::get_if<CreateTextureResult>(&res.data)) depthTex = tex->handle;
+            }
+        });
     }
 
     queue->Execute();
 
     {
-        RenderTargetDesc desc;
+        RenderTargetDesc desc{};
         desc.colorAttachments = { colorTex };
         desc.depthStencilAttachment = depthTex;
-        desc.width = w;
-        desc.height = h;
+        desc.width = width;
+        desc.height = height;
         desc.samples = SampleCount::COUNT_1;
         desc.debugName = "SceneRT";
 
         auto id = resourceExecutor->AddT<CreateRenderTargetParams>(CreateRenderTargetParams{ desc })
             .RemoveAfterExecute().MarkProcess().Commit();
-        resourceExecutor->SubscribeOnce(id,
-            [&](const std::vector<ResourceExecuteResult>& results) {
-                for (const auto& res : results) {
-                    if (auto* rt = std::get_if<CreateRenderTargetResult>(&res.data)) renderTarget = rt->handle;
-                }
-            });
+        resourceExecutor->SubscribeOnce(id, [&](const std::vector<ResourceExecuteResult>& results) {
+            for (const auto& res : results) {
+                if (auto* rt = std::get_if<CreateRenderTargetResult>(&res.data)) renderTarget = rt->handle;
+            }
+        });
     }
 
     queue->Execute();
+    return renderTarget.id != 0;
+}
+
+void WindowDraw::Shutdown() {
+    auto& rhi = RuntimeRHI::GetInstance();
+    if (!rhi.IsInitialized()) return;
+
+    auto* executors = static_cast<ExecutorsOwnerT<Renderer::Base::Backend>*>(rhi.Executors());
+    auto* resourceExecutor = executors->GetResourceExecutor();
+
+    bool destroyed = false;
+
+    if (renderTarget.id != 0) {
+        resourceExecutor->AddT<DestroyRenderTargetParams>(DestroyRenderTargetParams{ renderTarget })
+            .RemoveAfterExecute().MarkProcess().Commit();
+        renderTarget = {};
+        destroyed = true;
+    }
+    if (colorTex.id != 0) {
+        resourceExecutor->AddT<DestroyTextureParams>(DestroyTextureParams{ colorTex })
+            .RemoveAfterExecute().MarkProcess().Commit();
+        colorTex = {};
+        destroyed = true;
+    }
+    if (depthTex.id != 0) {
+        resourceExecutor->AddT<DestroyTextureParams>(DestroyTextureParams{ depthTex })
+            .RemoveAfterExecute().MarkProcess().Commit();
+        depthTex = {};
+        destroyed = true;
+    }
+
+    if (destroyed) {
+        rhi.Queue()->Execute();
+    }
+
+    width = 0;
+    height = 0;
 }
 
 void WindowDraw::Clear(RenderContext3D* context) {
@@ -273,17 +334,18 @@ void WindowDraw::Clear(RenderContext3D* context) {
     auto& rhi = RuntimeRHI::GetInstance();
     if (!rhi.IsInitialized()) return;
 
-    auto* queue = rhi.Queue();
     auto* executors = static_cast<ExecutorsOwnerT<Renderer::Base::Backend>*>(rhi.Executors());
     auto* drawExecutor = executors->GetDrawExecutor();
 
-    BeginRenderPassParams rp;
-    rp.target = renderTarget;
-    rp.renderArea = {
-        0, 0,
-        static_cast<float>(context->viewportWidth),
-        static_cast<float>(context->viewportHeight)
+    const RectRHI area{
+        0.0f, 0.0f,
+        static_cast<float>(width),
+        static_cast<float>(height)
     };
+
+    BeginRenderPassParams rp{};
+    rp.target = renderTarget;
+    rp.renderArea = area;
     rp.clearFlags = BeginRenderPassParams::ClearFlags{ true, true, true };
     rp.clearColorR = clearColor[0];
     rp.clearColorG = clearColor[1];
@@ -292,30 +354,33 @@ void WindowDraw::Clear(RenderContext3D* context) {
     rp.clearDepth = 1.0f;
     rp.clearStencil = 0;
 
-    drawExecutor->AddT<BeginRenderPassParams>(BeginRenderPassParams{ rp })
+    drawExecutor->AddT<BeginRenderPassParams>(std::move(rp))
         .RemoveAfterExecute().MarkProcess().Commit();
 
-    queue->Execute();
+    drawExecutor->AddT<SetViewportParams>(SetViewportParams{ area, 0.0f, 1.0f })
+        .RemoveAfterExecute().MarkProcess().Commit();
+
+    drawExecutor->AddT<SetScissorParams>(SetScissorParams{ area })
+        .RemoveAfterExecute().MarkProcess().Commit();
+
+    rhi.Queue()->Execute();
 }
 
 void WindowDraw::Present() {
     auto& rhi = RuntimeRHI::GetInstance();
     if (!rhi.IsInitialized()) return;
 
-    auto* queue = rhi.Queue();
     auto* executors = static_cast<ExecutorsOwnerT<Renderer::Base::Backend>*>(rhi.Executors());
-    auto* drawExecutor = executors->GetDrawExecutor();
-    auto* swapChainExecutor = executors->GetSwapChainExecutor();
 
-    drawExecutor->AddT<EndRenderPassParams>(EndRenderPassParams{})
+    executors->GetDrawExecutor()->AddT<EndRenderPassParams>(EndRenderPassParams{})
         .RemoveAfterExecute().MarkProcess().Commit();
 
-    SwapChainPresentParams spp;
+    SwapChainPresentParams spp{};
     spp.presentMode = PresentMode::FIFO;
     spp.renderTarget = renderTarget;
 
-    swapChainExecutor->AddT<SwapChainPresentParams>(SwapChainPresentParams{ spp })
+    executors->GetSwapChainExecutor()->AddT<SwapChainPresentParams>(std::move(spp))
         .RemoveAfterExecute().MarkProcess().Commit();
 
-    queue->Execute();
+    rhi.Queue()->Execute();
 }

@@ -14,7 +14,7 @@ class RendererScene;
 
 namespace Renderer::R3D {
     struct Renderable3D : public World::Data::DataTag, public Serialization::Meta::ReflectableT<Renderable3D> {
-        World::Data::DataId transformId{};
+        World::Data::DataKey transformKey{};
         std::string meshPath;
         std::vector<std::unique_ptr<Materials::Material>> materials;
 

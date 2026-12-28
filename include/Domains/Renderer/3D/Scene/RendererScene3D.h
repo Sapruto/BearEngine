@@ -37,14 +37,19 @@ namespace Renderer::R3D {
 
         class Batching {
         private:
+            struct InstanceLink {
+                Passes::RenderMeshDesc* desc;
+                World::Data::DataKey transformKey;
+            };
+            std::vector<InstanceLink> instanceLinks;
+
             std::unordered_map<Materials::MaterialType, std::vector<Passes::RenderBatch>> batchesFlat;
             bool isDirty = true;
 
         public:
             void BuildRenderableBatches(
                 const std::vector<Renderable3D>& renderables,
-                MeshLoader& meshLoader,
-                Transform::TransformDomain3D& transformDomain
+                MeshLoader& meshLoader
             );
 
             void MarkDirty() noexcept { isDirty = true; }
@@ -57,16 +62,25 @@ namespace Renderer::R3D {
         class WindowDraw {
         private:
             RHI::Handles::RenderTargetHandle renderTarget{};
+            RHI::Handles::TextureHandle colorTex{};
+            RHI::Handles::TextureHandle depthTex{};
+            uint32_t width = 0;
+            uint32_t height = 0;
             Vector4f clearColor{ 0.05f, 0.05f, 0.1f, 1.0f };
 
         public:
-            void CreateRenderTarget();
+            void Init();
+            void Shutdown();
+            bool Resize(uint32_t newW, uint32_t newH);
+
             void Clear(RenderContext3D* context);
             void Present();
 
             RHI::Handles::RenderTargetHandle GetRenderTarget() const noexcept { return renderTarget; }
+            uint32_t GetWidth() const noexcept { return width; }
+            uint32_t GetHeight() const noexcept { return height; }
 
-            void SetClearColor(const Vector4f& clearColor_) { clearColor = clearColor_; }
+            void SetClearColor(const Vector4f& clearColor_) noexcept { clearColor = clearColor_; }
         };
 
         class PoolLight3D {
@@ -159,7 +173,7 @@ namespace Renderer::R3D {
             }
         };
 
-        class PoolRenderable3D : public World::Data::DataPool<Renderable3D> {
+        class PoolRenderable3D : public World::Data::DataPool<Renderable3D, PoolRenderable3D> {
         private:
             Batching& batching;
 
@@ -200,8 +214,6 @@ namespace Renderer::R3D {
 
     class RendererScene3D : public Domains::IDomainSystem, public Systems::HasRequired<TimeSystem, ResourceSystem> {
     private:
-        Transform::TransformDomain3D* transformDomain = nullptr;
-
         Details::MeshLoader meshLoader;
         Details::Batching batching;
 
@@ -238,11 +250,5 @@ namespace Renderer::R3D {
         Details::MeshLoader& GetMeshLoader() noexcept { return meshLoader; }
         Details::Batching& GetBatching() noexcept { return batching; }
         Details::WindowDraw& GetWindowDraw() noexcept { return windowDraw; }
-
-        void SetTransformDomain(Transform::TransformDomain3D* domain_) noexcept {
-            transformDomain = domain_;
-            cameras.SetTransformDomain(domain_);
-        }
-        Transform::TransformDomain3D* GetTransformDomain() const noexcept { return transformDomain; }
     };
 }

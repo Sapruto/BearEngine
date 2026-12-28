@@ -2,7 +2,6 @@
 
 #include "IDataPool.h"
 #include "Types.h"
-#include "DataContainer.h"
 #include "DataContext.h"
 
 #include <type_traits>
@@ -50,26 +49,6 @@ namespace World::Data {
             if (!slot.isAlive || slot.generation != gen) return nullptr;
 
             return &allData[slot.denseIndex];
-        }
-
-        DataT* GetDataPtr(const DataContainer& container) {
-            const PoolId myPoolId = GetPoolId();
-            for (const DataKey& key : container.dataIds) {
-                if (key.poolId == myPoolId) {
-                    return GetDataPtr(key.dataId);
-                }
-            }
-            return nullptr;
-        }
-
-        const DataT* GetDataPtrConst(const DataContainer& container) const {
-            const PoolId myPoolId = GetPoolId();
-            for (const DataKey& key : container.dataIds) {
-                if (key.poolId == myPoolId) {
-                    return GetDataPtrConst(key.dataId);
-                }
-            }
-            return nullptr;
         }
 
     public:
@@ -194,6 +173,22 @@ namespace World::Data {
             for (size_t i = 0; i < allData.size(); ++i) {
                 const GenOrIndex slotIdx = denseToSlot[i];
                 fn(MakeDataId(slotIdx, slots[slotIdx].generation), std::as_const(allData[i]));
+            }
+        }
+
+        void Clear() {
+            allData.clear();
+            denseToSlot.clear();
+            freeIndices.clear();
+
+            for (GenOrIndex i = 0; i < static_cast<GenOrIndex>(slots.size()); i++) {
+                Slot& slot = slots[i];
+                if (slot.isAlive) {
+                    slot.isAlive = false;
+                    slot.generation++;
+                    if (slot.generation == 0) slot.generation = 1;
+                }
+                freeIndices.push_back(i);
             }
         }
     };

@@ -45,6 +45,11 @@ namespace World::Data {
             return nullptr;
         }
 
+        IDataPool* GetRawPool(PoolId id) {
+            auto it = entries.find(id);
+            return (it != entries.end()) ? it->second.pool : nullptr;
+        }
+
         void RemovePool(PoolId id) {
             entries.erase(id);
         }

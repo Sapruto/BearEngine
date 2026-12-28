@@ -91,10 +91,10 @@ namespace World::Data {
         void OnRegister([[maybe_unused]] DataContainer& container) override {}
 
         void OnUnregister(DataContainer& container) override {
-            for (const DataKey& key : container.dataIds) {
+            for (const DataKey& key : container.dataKeys) {
                 RemoveData(key);
             }
-            container.dataIds.clear();
+            container.dataKeys.clear();
         }
     };
 }

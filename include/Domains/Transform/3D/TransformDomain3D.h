@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace Transform {
-    class TransformDomain3D : public Domains::IDomainSystem, public World::Data::DataPool<Transform3D> {
+    class TransformDomain3D : public Domains::IDomainSystem, public World::Data::DataPool<Transform3D, TransformDomain3D> {
     private:
         struct TransformCache {
             World::Data::DataId transform;
@@ -405,7 +405,7 @@ namespace Transform {
 
         World::Data::DataId GetTransformId(const World::Data::DataContainer& container) const {
             const World::Data::PoolId myPoolId = GetPoolId();
-            for (const auto& key : container.dataIds) {
+            for (const auto& key : container.dataKeys) {
                 if (key.poolId == myPoolId) {
                     return key.dataId;
                 }
