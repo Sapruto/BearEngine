@@ -8,7 +8,6 @@
 
 #include "Domains/Renderer/3D/Mesh/Renderable3D.h"
 #include "Domains/Renderer/3D/Settings/RenderContext3D.h"
-#include "Domains/Renderer/3D/Settings/Cameras/Camera3D.h"
 #include "Domains/Renderer/3D/Settings/Cameras/PoolCamera3D.h"
 #include "Domains/Renderer/3D/Settings/Lights/ILight3D.h"
 

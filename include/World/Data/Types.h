@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <compare>
 
 namespace World::Data {
     using DataId = uint64_t;
@@ -31,5 +32,7 @@ namespace World::Data {
     struct DataKey {
         DataId dataId{};
         PoolId poolId{};
+
+        auto operator<=>(const DataKey&) const = default;
     };
 }

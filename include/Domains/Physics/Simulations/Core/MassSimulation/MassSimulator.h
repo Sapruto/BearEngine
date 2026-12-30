@@ -5,9 +5,6 @@
 #include "MassFeature.h"
 #include "MassEvent.h"
 
-#include "Domains/Collisions/Core/IShape.h"
-#include "Logger/Logger.h"
-
 #include <unordered_set>
 
 namespace Physic::Mass {

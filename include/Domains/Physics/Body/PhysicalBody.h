@@ -3,7 +3,6 @@
 #include "World/Data/DataTag.h"
 #include "General/TypeGeneration/TypeId.h"
 #include "IPhysicFeature.h"
-#include "World/Data/Types.h"
 
 #include <atomic>
 #include <unordered_map>
@@ -21,8 +20,6 @@ namespace Physic::Body {
         inline static std::atomic<BodyId> nextId{1};
 
     public:
-        World::Data::DataId transformId;
-
         PhysicalBody() : id(nextId.fetch_add(1)) {}
         ~PhysicalBody() = default;
 
