@@ -79,6 +79,9 @@ void RendererScene3D::GenerateNewContext() {
 void RendererScene3D::StartDomain() {
     if (isInitialized) return;
 
+    auto& resourceSystem = GetRequired<Resources::ResourceSystem>();
+    resourceSystem.RegisterResource<Mesh>();
+
     windowDraw.Init();
     InitDefault();
     passes.InitAll();
@@ -98,7 +101,7 @@ void RendererScene3D::EndFrameDomain() {
         context->SetViewportSize(winW, winH);
     }
 
-    batching.BuildRenderableBatches(renderables.GetAllData(), meshLoader);
+    batching.BuildRenderableBatches(renderables.GetAllData());
     GenerateNewContext();
 
     windowDraw.Clear(context.get());
@@ -122,23 +125,14 @@ void RendererScene3D::DestroyDomain() {
     isInitialized = false;
 }
 
-Mesh* MeshLoader::GetOrCreateMesh(std::string meshPath) {
-    if (meshPath.empty()) return nullptr;
+Resources::ResourceRef<Mesh> MeshLoader::GetOrCreateMesh(const std::string& meshPath) {
+    if (meshPath.empty()) return {};
 
-    auto& resourceSystem = GetRequired<ResourceSystem>();
-
-    Mesh* mesh = resourceSystem.GetResourceAs<Mesh>(meshPath);
-    if (!mesh) {
-        resourceSystem.LoadResource(meshPath, ResourceType::Mesh);
-        mesh = resourceSystem.GetResourceAs<Mesh>(meshPath);
-    }
-    return mesh;
+    auto& resourceSystem = GetRequired<Resources::ResourceSystem>();
+    return resourceSystem.Load<Mesh>(meshPath);
 }
 
-void Batching::BuildRenderableBatches(
-    const std::vector<Renderable3D>& renderables,
-    MeshLoader& meshLoader
-) {
+void Batching::BuildRenderableBatches(const std::vector<Renderable3D>& renderables) {
     if (isDirty) {
         for (auto& [type, vec] : batchesFlat) vec.clear();
         instanceLinks.clear();
@@ -154,8 +148,8 @@ void Batching::BuildRenderableBatches(
         std::vector<TempLink> tempLinks;
 
         for (const auto& r3d : renderables) {
-            Mesh* mesh = meshLoader.GetOrCreateMesh(r3d.meshPath);
-            if (!mesh) continue;
+            Mesh* rawMesh = r3d.mesh.Get();
+            if (!rawMesh) continue;
 
             for (const auto& mat : r3d.materials) {
                 if (!mat) continue;
@@ -164,9 +158,9 @@ void Batching::BuildRenderableBatches(
                 auto& vec = batchesFlat[t];
                 auto& idx = lookup[t];
 
-                auto [it, inserted] = idx.try_emplace(mesh, vec.size());
+                auto [it, inserted] = idx.try_emplace(rawMesh, vec.size());
                 if (inserted) {
-                    vec.emplace_back(Passes::RenderBatch{ mesh });
+                    vec.emplace_back(Passes::RenderBatch{ r3d.mesh.Get() });
                 }
 
                 const size_t batchIdx = it->second;

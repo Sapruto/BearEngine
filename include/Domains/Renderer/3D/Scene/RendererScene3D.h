@@ -30,9 +30,9 @@ namespace Transform {
 
 namespace Renderer::R3D {
     namespace Details {
-        class MeshLoader : public Systems::HasRequired<ResourceSystem> {
+        class MeshLoader : public Systems::HasRequired<Resources::ResourceSystem> {
         public:
-            Mesh* GetOrCreateMesh(std::string meshPath);
+            Resources::ResourceRef<Mesh> GetOrCreateMesh(const std::string& meshPath);
         };
 
         class Batching {
@@ -47,10 +47,7 @@ namespace Renderer::R3D {
             bool isDirty = true;
 
         public:
-            void BuildRenderableBatches(
-                const std::vector<Renderable3D>& renderables,
-                MeshLoader& meshLoader
-            );
+            void BuildRenderableBatches(const std::vector<Renderable3D>& renderables);
 
             void MarkDirty() noexcept { isDirty = true; }
 
@@ -176,10 +173,30 @@ namespace Renderer::R3D {
         class PoolRenderable3D : public World::Data::DataPool<Renderable3D, PoolRenderable3D> {
         private:
             Batching& batching;
+            MeshLoader& meshLoader;
 
         public:
-            explicit PoolRenderable3D(Batching& batchingRef) noexcept
-                : batching(batchingRef) {}
+            explicit PoolRenderable3D(Batching& batchingRef, MeshLoader& meshLoaderRef) noexcept
+                : batching(batchingRef), meshLoader(meshLoaderRef) {}
+
+            World::Data::DataId AddData(Renderable3D&& data) {
+                if (!data.meshPath.empty() && !data.mesh.IsValid()) {
+                    data.mesh = meshLoader.GetOrCreateMesh(data.meshPath);
+                }
+                auto id = World::Data::DataPool<Renderable3D, PoolRenderable3D>::AddData(std::move(data));
+                batching.MarkDirty();
+                return id;
+            }
+
+            void SetMeshPath(const std::string& path, World::Data::DataId id) {
+                auto* data = GetDataPtr(id);
+                if (!data) return;
+                if (data->meshPath == path && data->mesh.IsValid()) return;
+
+                data->meshPath = path;
+                data->mesh = meshLoader.GetOrCreateMesh(path);
+                batching.MarkDirty();
+            }
 
             template<typename T>
                 requires (std::is_base_of_v<Materials::Material, T>)
@@ -212,14 +229,14 @@ namespace Renderer::R3D {
         };
     }
 
-    class RendererScene3D : public Domains::IDomainSystem, public Systems::HasRequired<TimeSystem, ResourceSystem> {
+    class RendererScene3D : public Domains::IDomainSystem, public Systems::HasRequired<TimeSystem, Resources::ResourceSystem> {
     private:
         Details::MeshLoader meshLoader;
         Details::Batching batching;
 
         Details::PoolPass3D passes;
         Details::PoolLight3D lights;
-        Details::PoolRenderable3D renderables{ batching };
+        Details::PoolRenderable3D renderables{ batching, meshLoader };
         PoolCamera3D cameras;
 
         Details::WindowDraw windowDraw;

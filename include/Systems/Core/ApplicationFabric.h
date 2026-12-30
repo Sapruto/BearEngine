@@ -13,7 +13,7 @@ namespace Systems {
         static void SetupApplication(Application* application) {
             if (!application) return;
 
-            application->AddSystem<ResourceSystem>();
+            application->AddSystem<Resources::ResourceSystem>();
             application->AddSystem<TimeSystem>();
         }
 
